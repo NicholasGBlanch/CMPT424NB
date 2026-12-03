@@ -130,8 +130,7 @@ var TSOS;
                     ? error.message
                     : String(error);
                 _StdOut.putText("Execution error: " + message);
-                _StdOut.advanceLine();
-                _OsShell.putPrompt();
+                _KernelInterruptQueue.enqueue(new TSOS.Interrupt(PROCESS_EXIT_IRQ, []));
             }
         }
     }

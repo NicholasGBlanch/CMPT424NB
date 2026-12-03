@@ -28,6 +28,16 @@ var TSOS;
             _OSclock++;
             // Call the kernel clock pulse event handler.
             _Kernel.krnOnCPUClockPulse();
+            var pcb = _MemoryManager.currentPCB;
+            if (pcb !== null && pcb.state === "Running") {
+                pcb.PC = _CPU.PC;
+                pcb.IR = _CPU.IR;
+                pcb.Acc = _CPU.Acc;
+                pcb.Xreg = _CPU.Xreg;
+                pcb.Yreg = _CPU.Yreg;
+                pcb.Zflag = _CPU.Zflag;
+            }
+            TSOS.Control.updateDisplays();
         }
         //
         // Keyboard Interrupt, a HARDWARE Interrupt Request. (See pages 560-561 in our text book.)
@@ -47,7 +57,11 @@ var TSOS;
             if (event.target.id === "display") {
                 event.preventDefault();
                 // Note the pressed key code in the params (Mozilla-specific).
-                var params = new Array(event.which, event.shiftKey);
+                var params = [
+                    event.which,
+                    event.shiftKey,
+                    event.ctrlKey
+                ];
                 // Enqueue this interrupt on the kernel interrupt queue so that it gets to the Interrupt handler.
                 _KernelInterruptQueue.enqueue(new TSOS.Interrupt(KEYBOARD_IRQ, params));
             }

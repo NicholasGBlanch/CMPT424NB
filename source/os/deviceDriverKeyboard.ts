@@ -30,6 +30,12 @@ module TSOS {
 
             var keyCode = params[0];
             var isShifted = params[1];
+            var isCtrl = params[2] === true;
+
+if (isCtrl && keyCode === 67) {
+    _Kernel.krnTerminateCurrentProcess();
+    return;
+}
 
             _Kernel.krnTrace(
                 "Key code:" + keyCode + " shifted:" + isShifted

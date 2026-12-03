@@ -62,6 +62,85 @@ module TSOS {
             dateTime.innerHTML = now.toLocaleString();
         }
 
+        public static hostSingleStepChange(
+            checkbox: HTMLInputElement
+        ): void {
+            _SingleStep = checkbox.checked;
+            _StepRequested = false;
+
+            if (_CPU) {
+                document.getElementById("display").focus();
+            }
+        }
+
+        public static hostStepClick(): void {
+            if (_CPU && _CPU.isExecuting && _SingleStep) {
+                _StepRequested = true;
+            }
+        }
+
+        public static updateDisplays(): void {
+            if (!_CPU || !_Memory || !_MemoryManager) {
+                return;
+            }
+
+            var hex = (value: number): string => {
+                return value.toString(16).toUpperCase().padStart(2, "0");
+            };
+
+            var cpuDisplay = document.getElementById("cpuDisplay");
+            var pcbDisplay = document.getElementById("pcbDisplay");
+            var memoryDisplay = document.getElementById("memoryDisplay");
+
+            if (cpuDisplay) {
+                cpuDisplay.textContent =
+                    "PC: " + hex(_CPU.PC) +
+                    "  IR: " + hex(_CPU.IR) +
+                    "  Acc: " + hex(_CPU.Acc) +
+                    "  X: " + hex(_CPU.Xreg) +
+                    "  Y: " + hex(_CPU.Yreg) +
+                    "  Z: " + _CPU.Zflag +
+                    "\nExecuting: " + _CPU.isExecuting;
+            }
+
+            var pcb = _MemoryManager.currentPCB;
+
+            if (pcbDisplay) {
+                if (pcb === null) {
+                    pcbDisplay.textContent = "No program loaded.";
+                } else {
+                    pcbDisplay.textContent =
+                        "PID: " + pcb.pid +
+                        "  State: " + pcb.state +
+                        "\nPC: " + hex(pcb.PC) +
+                        "  IR: " + hex(pcb.IR) +
+                        "  Acc: " + hex(pcb.Acc) +
+                        "  X: " + hex(pcb.Xreg) +
+                        "  Y: " + hex(pcb.Yreg) +
+                        "  Z: " + pcb.Zflag;
+                }
+            }
+
+            if (memoryDisplay) {
+                var rows: string[] = [];
+
+                for (var address = 0; address < _Memory.size; address += 16) {
+                    var bytes: string[] = [];
+
+                    for (var offset = 0; offset < 16; offset++) {
+                        bytes.push(hex(_Memory.bytes[address + offset]));
+                    }
+
+                    rows.push(
+                        address.toString(16).toUpperCase().padStart(4, "0") +
+                        ": " + bytes.join(" ")
+                    );
+                }
+
+                memoryDisplay.textContent = rows.join("\n");
+            }
+        }
+
         public static hostLog(msg: string, source: string = "?"): void {
             // Note the OS CLOCK.
             var clock: number = _OSclock;

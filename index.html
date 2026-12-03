@@ -68,7 +68,18 @@
              value="Reset"
              tabindex="2"
              onclick="TSOS.Control.hostBtnReset_click(this);">
-   </div>
+       <label>
+         <input type="checkbox"
+                id="chkSingleStep"
+                onchange="TSOS.Control.hostSingleStepChange(this);">
+         Single-step
+      </label>
+
+      <input type="button"
+             id="btnStep"
+             value="Step"
+             onclick="TSOS.Control.hostStepClick();">  
+            </div>
 
    <div id="divConsole" style="margin:4px; width:500px; height:500px; float:left;">
 
@@ -108,6 +119,17 @@
          ></textarea>
       </label>
    </div>
+</div>
+
+<div id="divSystemState" style="clear:both; padding:12px;">
+   <h2>CPU</h2>
+   <pre id="cpuDisplay">Start the OS to view CPU state.</pre>
+
+   <h2>Process Control Block</h2>
+   <pre id="pcbDisplay">No program loaded.</pre>
+
+   <h2>Memory</h2>
+   <pre id="memoryDisplay">Start the OS to view memory.</pre>
 </div>
 
 <p class="footerText" style="clear:both;">

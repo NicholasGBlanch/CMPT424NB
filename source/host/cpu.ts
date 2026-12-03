@@ -176,8 +176,9 @@ module TSOS {
                     : String(error);
 
                 _StdOut.putText("Execution error: " + message);
-                _StdOut.advanceLine();
-                _OsShell.putPrompt();
+                                _KernelInterruptQueue.enqueue(
+                    new Interrupt(PROCESS_EXIT_IRQ, [])
+                );
             }
         }
     }

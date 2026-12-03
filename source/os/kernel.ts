@@ -68,22 +68,24 @@ module TSOS {
         }
 
 
-        public krnOnCPUClockPulse() {
-            /* This gets called from the host hardware simulation every time there is a hardware clock pulse.
-               This is NOT the same as a TIMER, which causes an interrupt and is handled like other interrupts.
-               This, on the other hand, is the clock pulse from the hardware / VM / host that tells the kernel
-               that it has to look for interrupts and process them if it finds any.                          
-            */
+        public krnOnCPUClockPulse(): void {
 
-            // Check for an interrupt, if there are any. Page 560
+            // Handle interrupts even when single-step mode is paused.
             if (_KernelInterruptQueue.getSize() > 0) {
-                // Process the first interrupt on the interrupt queue.
-                // TODO (maybe): Implement a priority queue based on the IRQ number/id to enforce interrupt priority.
                 var interrupt = _KernelInterruptQueue.dequeue();
-                this.krnInterruptHandler(interrupt.irq, interrupt.params);
-            } else if (_CPU.isExecuting) { // If there are no interrupts then run one CPU cycle if there is anything being processed.
-                _CPU.cycle();
-            } else {                       // If there are no interrupts and there is nothing being executed then just be idle.
+
+                this.krnInterruptHandler(
+                    interrupt.irq,
+                    interrupt.params
+                );
+            } else if (_CPU.isExecuting) {
+
+                if (!_SingleStep || _StepRequested) {
+                    _StepRequested = false;
+                    _CPU.cycle();
+                }
+            } else {
+                _StepRequested = false;
                 this.krnTrace("Idle");
             }
         }
@@ -187,6 +189,29 @@ module TSOS {
                     this.krnTrapError("Invalid Interrupt Request. irq=" + irq + " params=[" + params + "]");
             }
         }
+
+public krnTerminateCurrentProcess(): void {
+
+    var pcb = _MemoryManager.currentPCB;
+
+    if (pcb !== null &&
+        pcb.state === "Running" &&
+        _CPU.isExecuting) {
+
+        _CPU.isExecuting = false;
+        _StepRequested = false;
+
+        this.krnTrace(
+            "Process " + pcb.pid + " interrupted by Ctrl+C."
+        );
+
+        _StdOut.putText("^C");
+
+        _KernelInterruptQueue.enqueue(
+            new Interrupt(PROCESS_EXIT_IRQ, [])
+        );
+    }
+}
 
         public krnTimerISR() {
             // The built-in TIMER (not clock) Interrupt Service Routine (as opposed to an ISR coming from a device driver). {
