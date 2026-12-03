@@ -54,18 +54,65 @@ module TSOS {
             }
         }
 
-        public krnShutdown() {
-            this.krnTrace("begin shutdown OS");
-            // TODO: Check for running processes.  If there are some, alert and stop. Else...
-            // ... Disable the Interrupts.
-            this.krnTrace("Disabling the interrupts.");
-            this.krnDisableInterrupts();
-            //
-            // Unload the Device Drivers?
-            // More?
-            //
-            this.krnTrace("end shutdown OS");
-        }
+public isShutdown: boolean = false;
+
+public krnShutdown(): void {
+
+    if (this.isShutdown) {
+        return;
+    }
+
+    this.isShutdown = true;
+
+    this.krnTrace("begin shutdown OS");
+
+    // Stop CPU execution.
+    _CPU.isExecuting = false;
+
+    // Reset single-step execution.
+    _SingleStep = false;
+    _StepRequested = false;
+
+    var pcb = _MemoryManager.currentPCB;
+
+    // Save the final process state.
+    if (pcb !== null && pcb.state === "Running") {
+
+        pcb.PC = _CPU.PC;
+        pcb.IR = _CPU.IR;
+        pcb.Acc = _CPU.Acc;
+        pcb.Xreg = _CPU.Xreg;
+        pcb.Yreg = _CPU.Yreg;
+        pcb.Zflag = _CPU.Zflag;
+
+        pcb.state = "Terminated";
+
+        this.krnTrace(
+            "Process " + pcb.pid + " terminated during shutdown."
+        );
+    }
+
+    // Discard pending interrupts.
+    while (_KernelInterruptQueue.getSize() > 0) {
+        _KernelInterruptQueue.dequeue();
+    }
+
+    // Discard pending keyboard input.
+    while (_KernelInputQueue.getSize() > 0) {
+        _KernelInputQueue.dequeue();
+    }
+
+    // Disable keyboard interrupts.
+    this.krnDisableInterrupts();
+
+    // Stop the hardware clock.
+    clearInterval(_hardwareClockID);
+
+    // Display the final system state.
+    Control.updateDisplays();
+
+    this.krnTrace("end shutdown OS");
+}
 
 
         public krnOnCPUClockPulse(): void {

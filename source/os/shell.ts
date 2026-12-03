@@ -207,18 +207,27 @@ module TSOS {
             }
         }
 
-        public execute(fn, args?) {
+public execute(fn, args?) {
 
-            _StdOut.advanceLine();
+    if (_Kernel.isShutdown) {
+        return;
+    }
 
-            fn(args);
+    _StdOut.advanceLine();
 
-            if (_StdOut.currentXPosition > 0) {
-                _StdOut.advanceLine();
-            }
+    fn(args);
 
-            this.putPrompt();
-        }
+    // Do not draw another prompt after shutdown or BSOD.
+    if (_Kernel.isShutdown) {
+        return;
+    }
+
+    if (_StdOut.currentXPosition > 0) {
+        _StdOut.advanceLine();
+    }
+
+    this.putPrompt();
+}
 
         public parseInput(buffer: string): UserCommand {
 

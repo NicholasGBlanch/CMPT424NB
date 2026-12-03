@@ -110,8 +110,15 @@ var TSOS;
             }
         }
         execute(fn, args) {
+            if (_Kernel.isShutdown) {
+                return;
+            }
             _StdOut.advanceLine();
             fn(args);
+            // Do not draw another prompt after shutdown or BSOD.
+            if (_Kernel.isShutdown) {
+                return;
+            }
             if (_StdOut.currentXPosition > 0) {
                 _StdOut.advanceLine();
             }

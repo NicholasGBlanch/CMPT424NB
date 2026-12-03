@@ -1,22 +1,18 @@
-/* ------------
-     Console.ts
-
-     The OS Console - stdIn and stdOut by default.
-     Note: This is not the Shell. The Shell is the "command line interface" (CLI) or interpreter for this console.
-     ------------ */
-
 module TSOS {
 
     export class Console {
 
-        constructor(public currentFont = _DefaultFontFamily,
-                    public currentFontSize = _DefaultFontSize,
-                    public currentXPosition = 0,
-                    public currentYPosition = _DefaultFontSize,
-                    public buffer = "",
-                    public commandHistory = [],
-                    public historyIndex = 0) {
-        }
+        private lines: string[] = [""];
+
+        constructor(
+            public currentFont = _DefaultFontFamily,
+            public currentFontSize = _DefaultFontSize,
+            public currentXPosition = 0,
+            public currentYPosition = _DefaultFontSize,
+            public buffer = "",
+            public commandHistory: string[] = [],
+            public historyIndex = 0
+        ) {}
 
         public init(): void {
             this.clearScreen();
@@ -24,12 +20,145 @@ module TSOS {
         }
 
         public clearScreen(): void {
-            _DrawingContext.clearRect(0, 0, _Canvas.width, _Canvas.height);
+            this.lines = [""];
+            this.resetXY();
+            this.render();
         }
 
         public resetXY(): void {
             this.currentXPosition = 0;
             this.currentYPosition = this.currentFontSize;
+        }
+
+        private measure(text: string): number {
+            return _DrawingContext.measureText(
+                this.currentFont,
+                this.currentFontSize,
+                text
+            );
+        }
+
+        private render(): void {
+
+            var lineHeight =
+                this.currentFontSize +
+                _DrawingContext.fontDescent(
+                    this.currentFont,
+                    this.currentFontSize
+                ) +
+                _FontHeightMargin;
+
+            var visibleLines = Math.max(
+                1,
+                Math.floor(_Canvas.height / lineHeight)
+            );
+
+            var start = Math.max(
+                0,
+                this.lines.length - visibleLines
+            );
+
+            _DrawingContext.clearRect(
+                0,
+                0,
+                _Canvas.width,
+                _Canvas.height
+            );
+
+            for (var i = start; i < this.lines.length; i++) {
+
+                var y =
+                    this.currentFontSize +
+                    (i - start) * lineHeight;
+
+                _DrawingContext.drawText(
+                    this.currentFont,
+                    this.currentFontSize,
+                    0,
+                    y,
+                    this.lines[i]
+                );
+            }
+
+            this.currentXPosition = this.measure(
+                this.lines[this.lines.length - 1]
+            );
+
+            this.currentYPosition =
+                this.currentFontSize +
+                (this.lines.length - 1 - start) * lineHeight;
+        }
+
+        public putText(text: string): void {
+
+            if (!text) {
+                return;
+            }
+
+            for (var chr of text) {
+
+                if (chr === "\n") {
+                    this.lines.push("");
+                    continue;
+                }
+
+                var index = this.lines.length - 1;
+
+                var candidate = this.lines[index] + chr;
+
+                if (
+                    this.measure(candidate) > _Canvas.width &&
+                    this.lines[index].length > 0
+                ) {
+                    this.lines.push(chr);
+                } else {
+                    this.lines[index] = candidate;
+                }
+            }
+
+            this.render();
+        }
+
+        public advanceLine(): void {
+            this.lines.push("");
+            this.render();
+        }
+
+        private eraseLastCharacter(): void {
+
+            var index = this.lines.length - 1;
+
+            while (
+                index > 0 &&
+                this.lines[index].length === 0
+            ) {
+                this.lines.pop();
+                index--;
+            }
+
+            if (this.lines[index].length > 0) {
+
+                this.lines[index] =
+                    this.lines[index].slice(0, -1);
+            }
+
+            if (
+                index > 0 &&
+                this.lines[index].length === 0
+            ) {
+                this.lines.pop();
+            }
+
+            this.render();
+        }
+
+        public clearCurrentInput(): void {
+
+            for (var i = 0; i < this.buffer.length; i++) {
+                this.eraseLastCharacter();
+            }
+
+            this.buffer = "";
         }
 
         public handleInput(): void {
@@ -45,10 +174,13 @@ module TSOS {
                         this.commandHistory.push(this.buffer);
                     }
 
-                    this.historyIndex = this.commandHistory.length;
+                    this.historyIndex =
+                        this.commandHistory.length;
 
-                    _OsShell.handleInput(this.buffer);
+                    var command = this.buffer;
                     this.buffer = "";
+
+                    _OsShell.handleInput(command);
                 }
 
                 // Backspace
@@ -56,55 +188,36 @@ module TSOS {
 
                     if (this.buffer.length > 0) {
 
-                        var lastChar = this.buffer.charAt(
-                            this.buffer.length - 1
-                        );
+                        this.eraseLastCharacter();
 
-                        var charWidth = _DrawingContext.measureText(
-                            this.currentFont,
-                            this.currentFontSize,
-                            lastChar
-                        );
-
-                        this.currentXPosition -= charWidth;
-
-                        _DrawingContext.clearRect(
-                            this.currentXPosition,
-                            this.currentYPosition - this.currentFontSize,
-                            charWidth,
-                            this.currentFontSize +
-                            _DrawingContext.fontDescent(
-                                this.currentFont,
-                                this.currentFontSize
-                            )
-                        );
-
-                        this.buffer = this.buffer.substring(
-                            0,
-                            this.buffer.length - 1
-                        );
+                        this.buffer =
+                            this.buffer.slice(0, -1);
                     }
                 }
 
                 // Tab completion
                 else if (chr === String.fromCharCode(9)) {
 
-                    var matches = [];
+                    var matches: string[] = [];
 
-                    for (var i = 0; i < _OsShell.commandList.length; i++) {
+                    for (var i = 0;
+                         i < _OsShell.commandList.length;
+                         i++) {
 
-                        var command = _OsShell.commandList[i].command;
+                        var commandName =
+                            _OsShell.commandList[i].command;
 
-                        if (command.indexOf(this.buffer) === 0) {
-                            matches.push(command);
+                        if (commandName.indexOf(this.buffer) === 0) {
+                            matches.push(commandName);
                         }
                     }
 
                     if (matches.length === 1) {
 
-                        var completion = matches[0].substring(
-                            this.buffer.length
-                        );
+                        var completion =
+                            matches[0].substring(
+                                this.buffer.length
+                            );
 
                         this.putText(completion);
                         this.buffer += completion;
@@ -134,25 +247,24 @@ module TSOS {
 
                     if (this.commandHistory.length > 0) {
 
-                        if (this.historyIndex <
-                            this.commandHistory.length - 1) {
+                        this.clearCurrentInput();
+
+                        if (
+                            this.historyIndex <
+                            this.commandHistory.length - 1
+                        ) {
 
                             this.historyIndex++;
-
-                            this.clearCurrentInput();
 
                             this.buffer =
                                 this.commandHistory[this.historyIndex];
 
                             this.putText(this.buffer);
-                        }
 
-                        else {
+                        } else {
 
                             this.historyIndex =
                                 this.commandHistory.length;
-
-                            this.clearCurrentInput();
 
                             this.buffer = "";
                         }
@@ -165,89 +277,6 @@ module TSOS {
                     this.putText(chr);
                     this.buffer += chr;
                 }
-            }
-        }
-
-        public clearCurrentInput(): void {
-
-            if (this.buffer.length > 0) {
-
-                var inputWidth = _DrawingContext.measureText(
-                    this.currentFont,
-                    this.currentFontSize,
-                    this.buffer
-                );
-
-                this.currentXPosition -= inputWidth;
-
-                _DrawingContext.clearRect(
-                    this.currentXPosition,
-                    this.currentYPosition - this.currentFontSize,
-                    inputWidth,
-                    this.currentFontSize +
-                    _DrawingContext.fontDescent(
-                        this.currentFont,
-                        this.currentFontSize
-                    )
-                );
-            }
-        }
-
-        public putText(text): void {
-
-            if (text !== "") {
-
-                _DrawingContext.drawText(
-                    this.currentFont,
-                    this.currentFontSize,
-                    this.currentXPosition,
-                    this.currentYPosition,
-                    text
-                );
-
-                var offset = _DrawingContext.measureText(
-                    this.currentFont,
-                    this.currentFontSize,
-                    text
-                );
-
-                this.currentXPosition =
-                    this.currentXPosition + offset;
-            }
-        }
-
-        public advanceLine(): void {
-
-            this.currentXPosition = 0;
-
-            var lineHeight =
-                _DefaultFontSize +
-                _DrawingContext.fontDescent(
-                    this.currentFont,
-                    this.currentFontSize
-                ) +
-                _FontHeightMargin;
-
-            this.currentYPosition += lineHeight;
-
-            if (this.currentYPosition > _Canvas.height) {
-
-                var imageData = _DrawingContext.getImageData(
-                    0,
-                    lineHeight,
-                    _Canvas.width,
-                    _Canvas.height - lineHeight
-                );
-
-                this.clearScreen();
-
-                _DrawingContext.putImageData(
-                    imageData,
-                    0,
-                    0
-                );
-
-                this.currentYPosition -= lineHeight;
             }
         }
     }
