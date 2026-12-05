@@ -79,7 +79,75 @@ module TSOS {
             }
         }
 
+private static lastDiskRevision: number = -1;
+
+public static updateDiskDisplay(): void {
+
+    var display =
+        document.getElementById("diskDisplay");
+
+    if (!display || !_Disk) {
+
+        return;
+    }
+
+    if (!_Disk.formatted) {
+
+        display.textContent =
+            "Disk is not formatted. Use format.";
+
+        return;
+    }
+
+    if (Control.lastDiskRevision === _Disk.revision) {
+
+        return;
+    }
+
+    var rows: string[] = [];
+
+    rows.push(
+        "TSB     Used    Next      Data"
+    );
+
+    rows.push(
+        "-".repeat(100)
+    );
+
+    for (var key of _Disk.getAllKeys()) {
+
+        var block = _Disk.readBlock(key);
+
+        var used =
+            block.substring(0, 2) === "01";
+
+        var pointer =
+            block.substring(2, 8);
+
+        var next = pointer.substring(0, 2) +
+            ":" + pointer.substring(2, 4) +
+            ":" + pointer.substring(4, 6);
+
+        var data = block.substring(8);
+
+        rows.push(
+            key.padEnd(8) +
+            (used ? "Yes" : "No").padEnd(8) +
+            next.padEnd(10) +
+            data.match(/.{1,2}/g).join(" ")
+        );
+    }
+
+    display.textContent =
+        rows.join("\n");
+
+    Control.lastDiskRevision =
+        _Disk.revision;
+}
+
         public static updateDisplays(): void {
+            
+            Control.updateDiskDisplay();
             if (!_CPU || !_Memory || !_MemoryManager) {
                 return;
             }

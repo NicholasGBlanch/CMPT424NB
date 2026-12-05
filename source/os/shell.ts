@@ -148,6 +148,14 @@ sc = new ShellCommand(
 
 this.commandList.push(sc);
 
+            // format
+sc = new ShellCommand(
+    this.shellFormat,
+    "format",
+    "[-quick] - Format the disk."
+);
+
+this.commandList.push(sc);
             // help
             sc = new ShellCommand(
                 this.shellHelp,
@@ -512,6 +520,51 @@ public shellQuantum(args: string[]): void {
     _StdOut.putText(
         "Round Robin quantum set to " + quantum
     );
+}
+
+public shellFormat(args: string[]): void {
+
+    if (args.length > 1 ||
+        (args.length === 1 &&
+         args[0] !== "-quick")) {
+
+        _StdOut.putText(
+            "Usage: format [-quick]"
+        );
+
+        return;
+    }
+
+    var quick = args[0] === "-quick";
+
+    try {
+
+        _krnDiskDriver.formatDisk(quick);
+
+        if (quick) {
+
+            _StdOut.putText(
+                "Quick format completed successfully."
+            );
+
+        } else {
+
+            _StdOut.putText(
+                "Disk formatted successfully."
+            );
+        }
+
+    } catch (error) {
+
+        var message =
+            error instanceof Error
+                ? error.message
+                : String(error);
+
+        _StdOut.putText(
+            "Disk error: " + message
+        );
+    }
 }
 
 public shellRunAll(args: string[]): void {

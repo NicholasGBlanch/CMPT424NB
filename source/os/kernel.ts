@@ -34,6 +34,17 @@ module TSOS {
             _krnKeyboardDriver = new DeviceDriverKeyboard();     // Construct it.
             _krnKeyboardDriver.driverEntry();                    // Call the driverEntry() initialization routine.
             this.krnTrace(_krnKeyboardDriver.status);
+// Initialize simulated disk hardware.
+_Disk = new Disk();
+
+// Load the disk device driver.
+this.krnTrace("Loading the disk device driver.");
+
+_krnDiskDriver = new DeviceDriverDisk(_Disk);
+
+_krnDiskDriver.driverEntry();
+
+this.krnTrace(_krnDiskDriver.status);
 
             //
             // ... more?

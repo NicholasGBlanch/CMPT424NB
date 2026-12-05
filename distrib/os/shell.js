@@ -64,6 +64,9 @@ var TSOS;
             // q
             sc = new TSOS.ShellCommand(this.shellQuantum, "q", "<int> - Set the Round Robin quantum.");
             this.commandList.push(sc);
+            // format
+            sc = new TSOS.ShellCommand(this.shellFormat, "format", "[-quick] - Format the disk.");
+            this.commandList.push(sc);
             // help
             sc = new TSOS.ShellCommand(this.shellHelp, "help", "- This is the help command. Seek help.");
             this.commandList[this.commandList.length] = sc;
@@ -280,6 +283,30 @@ var TSOS;
             _Kernel.quantum = quantum;
             _Kernel.quantumCounter = 0;
             _StdOut.putText("Round Robin quantum set to " + quantum);
+        }
+        shellFormat(args) {
+            if (args.length > 1 ||
+                (args.length === 1 &&
+                    args[0] !== "-quick")) {
+                _StdOut.putText("Usage: format [-quick]");
+                return;
+            }
+            var quick = args[0] === "-quick";
+            try {
+                _krnDiskDriver.formatDisk(quick);
+                if (quick) {
+                    _StdOut.putText("Quick format completed successfully.");
+                }
+                else {
+                    _StdOut.putText("Disk formatted successfully.");
+                }
+            }
+            catch (error) {
+                var message = error instanceof Error
+                    ? error.message
+                    : String(error);
+                _StdOut.putText("Disk error: " + message);
+            }
         }
         shellRunAll(args) {
             var residents = _MemoryManager.getResidentProcesses();
