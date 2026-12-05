@@ -67,6 +67,21 @@ var TSOS;
             // format
             sc = new TSOS.ShellCommand(this.shellFormat, "format", "[-quick] - Format the disk.");
             this.commandList.push(sc);
+            // File system commands.
+            sc = new TSOS.ShellCommand(this.shellCreate, "create", "<filename> - Create a file.");
+            this.commandList.push(sc);
+            sc = new TSOS.ShellCommand(this.shellRead, "read", "<filename> - Read a file.");
+            this.commandList.push(sc);
+            sc = new TSOS.ShellCommand(this.shellWrite, "write", '<filename> "data" - Write to a file.');
+            this.commandList.push(sc);
+            sc = new TSOS.ShellCommand(this.shellDelete, "delete", "<filename> - Delete a file.");
+            this.commandList.push(sc);
+            sc = new TSOS.ShellCommand(this.shellCopy, "copy", "<filename> <newfilename> - Copy a file.");
+            this.commandList.push(sc);
+            sc = new TSOS.ShellCommand(this.shellRename, "rename", "<filename> <newfilename> - Rename a file.");
+            this.commandList.push(sc);
+            sc = new TSOS.ShellCommand(this.shellLs, "ls", "[-a] - List files.");
+            this.commandList.push(sc);
             // help
             sc = new TSOS.ShellCommand(this.shellHelp, "help", "- This is the help command. Seek help.");
             this.commandList[this.commandList.length] = sc;
@@ -147,21 +162,38 @@ var TSOS;
         }
         parseInput(buffer) {
             var retVal = new TSOS.UserCommand();
-            // Remove leading and trailing spaces.
-            buffer = TSOS.Utils.trim(buffer);
-            // Lower-case it.
-            buffer = buffer.toLowerCase();
-            // Separate command and arguments.
-            var tempList = buffer.split(" ");
-            var cmd = tempList.shift();
-            cmd = TSOS.Utils.trim(cmd);
-            retVal.command = cmd;
-            for (var i in tempList) {
-                var arg = TSOS.Utils.trim(tempList[i]);
-                if (arg != "") {
-                    retVal.args[retVal.args.length] = tempList[i];
-                }
+            buffer = buffer.trim();
+            var match = buffer.match(/^(\S+)(?:\s+([\s\S]*))?$/);
+            if (!match) {
+                retVal.command = "";
+                return retVal;
             }
+            retVal.command =
+                match[1].toLowerCase();
+            var rawArgs = match[2] || "";
+            if (retVal.command === "write") {
+                var writeMatch = rawArgs.match(/^(\S+)\s+"([\s\S]*)"$/);
+                if (writeMatch) {
+                    retVal.args = [
+                        writeMatch[1],
+                        writeMatch[2]
+                    ];
+                }
+                return retVal;
+            }
+            var fileCommands = [
+                "create",
+                "read",
+                "delete",
+                "copy",
+                "rename"
+            ];
+            if (!fileCommands.includes(retVal.command)) {
+                rawArgs = rawArgs.toLowerCase();
+            }
+            retVal.args = rawArgs
+                .split(/\s+/)
+                .filter(arg => arg.length > 0);
             return retVal;
         }
         //
@@ -283,6 +315,105 @@ var TSOS;
             _Kernel.quantum = quantum;
             _Kernel.quantumCounter = 0;
             _StdOut.putText("Round Robin quantum set to " + quantum);
+        }
+        static diskCommand(action) {
+            try {
+                action();
+            }
+            catch (error) {
+                var message = error instanceof Error
+                    ? error.message
+                    : String(error);
+                _StdOut.putText("Disk error: " + message);
+            }
+        }
+        shellCreate(args) {
+            if (args.length !== 1) {
+                _StdOut.putText("Usage: create <filename>");
+                return;
+            }
+            Shell.diskCommand(() => {
+                _krnDiskDriver.createFile(args[0]);
+                _StdOut.putText("File created: " + args[0]);
+            });
+        }
+        shellRead(args) {
+            if (args.length !== 1) {
+                _StdOut.putText("Usage: read <filename>");
+                return;
+            }
+            Shell.diskCommand(() => {
+                var contents = _krnDiskDriver.readFile(args[0]);
+                _StdOut.putText(contents);
+            });
+        }
+        shellWrite(args) {
+            if (args.length !== 2) {
+                _StdOut.putText('Usage: write <filename> "data"');
+                return;
+            }
+            Shell.diskCommand(() => {
+                _krnDiskDriver.writeFile(args[0], args[1]);
+                _StdOut.putText("File written: " + args[0]);
+            });
+        }
+        shellDelete(args) {
+            if (args.length !== 1) {
+                _StdOut.putText("Usage: delete <filename>");
+                return;
+            }
+            Shell.diskCommand(() => {
+                _krnDiskDriver.deleteFile(args[0]);
+                _StdOut.putText("File deleted: " + args[0]);
+            });
+        }
+        shellCopy(args) {
+            if (args.length !== 2) {
+                _StdOut.putText("Usage: copy <filename> <newfilename>");
+                return;
+            }
+            Shell.diskCommand(() => {
+                _krnDiskDriver.copyFile(args[0], args[1]);
+                _StdOut.putText("File copied to: " + args[1]);
+            });
+        }
+        shellRename(args) {
+            if (args.length !== 2) {
+                _StdOut.putText("Usage: rename <filename> <newfilename>");
+                return;
+            }
+            Shell.diskCommand(() => {
+                _krnDiskDriver.renameFile(args[0], args[1]);
+                _StdOut.putText("File renamed to: " + args[1]);
+            });
+        }
+        shellLs(args) {
+            if (args.length > 1 ||
+                (args.length === 1 &&
+                    args[0] !== "-a")) {
+                _StdOut.putText("Usage: ls [-a]");
+                return;
+            }
+            Shell.diskCommand(() => {
+                var all = args[0] === "-a";
+                var files = _krnDiskDriver.listFiles(all);
+                if (files.length === 0) {
+                    _StdOut.putText("No files.");
+                    return;
+                }
+                for (var file of files) {
+                    _StdOut.advanceLine();
+                    if (all) {
+                        var date = new Date(file.created * 1000);
+                        _StdOut.putText(file.name +
+                            " | " + file.size + " bytes" +
+                            " | " + date.toLocaleString());
+                    }
+                    else {
+                        _StdOut.putText(file.name);
+                    }
+                }
+            });
         }
         shellFormat(args) {
             if (args.length > 1 ||
