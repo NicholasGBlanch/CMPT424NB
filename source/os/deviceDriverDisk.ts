@@ -345,6 +345,58 @@ module TSOS {
             );
         }
 
+private getLinkedEntries(
+    firstBlock: string
+) {
+
+    return this.listFiles(true).filter(
+        entry =>
+            entry.firstBlock === firstBlock
+    );
+}
+
+public linkFile(
+    source: string,
+    destination: string
+): void {
+
+    var entry = this.requireEntry(source);
+
+    this.validateFilename(destination);
+
+    if (this.findEntry(destination) !== null) {
+
+        throw new Error(
+            "File already exists: " + destination
+        );
+    }
+
+    var directoryKey =
+        this.getDirectoryKeys().find(
+            key => !this.isUsed(key)
+        );
+
+    if (!directoryKey) {
+
+        throw new Error(
+            "No available directory entries."
+        );
+    }
+
+    // Create another directory entry pointing
+    // to the same underlying data blocks.
+    this.writeBlock(
+        directoryKey,
+
+        this.makeDirectoryEntry(
+            destination,
+            entry.size,
+            entry.created,
+            entry.firstBlock
+        )
+    );
+}
+
         public writeFile(
             name: string,
             text: string
@@ -414,33 +466,48 @@ module TSOS {
                 }
             }
 
-            // Update directory metadata.
-            this.writeBlock(
-                entry.key,
+            // Update metadata for every hard link.
+var links = this.getLinkedEntries(
+    entry.firstBlock
+);
 
-                this.makeDirectoryEntry(
-                    name,
-                    size,
-                    entry.created,
-                    this.encodePointer(selected[0])
-                )
-            );
+for (var linkedEntry of links) {
+
+    this.writeBlock(
+        linkedEntry.key,
+
+        this.makeDirectoryEntry(
+            linkedEntry.name,
+            size,
+            linkedEntry.created,
+            this.encodePointer(selected[0])
+        )
+    );
+}
         }
-
         public deleteFile(name: string): void {
 
-            var entry = this.requireEntry(name);
+    var entry = this.requireEntry(name);
 
-            var chain =
-                this.getChain(entry.firstBlock);
+    var links = this.getLinkedEntries(
+        entry.firstBlock
+    );
 
-            for (var key of chain) {
+    // Only release data when deleting the final link.
+    if (links.length === 1) {
 
-                this.releaseBlock(key);
-            }
+        var chain =
+            this.getChain(entry.firstBlock);
 
-            this.releaseBlock(entry.key);
+        for (var key of chain) {
+
+            this.releaseBlock(key);
         }
+    }
+
+    // Release this directory entry.
+    this.releaseBlock(entry.key);
+}
 
         public copyFile(
             source: string,

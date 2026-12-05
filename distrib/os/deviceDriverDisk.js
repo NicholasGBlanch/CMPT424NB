@@ -173,6 +173,23 @@ var TSOS;
             }
             return this.decode(data.substring(0, entry.size * 2));
         }
+        getLinkedEntries(firstBlock) {
+            return this.listFiles(true).filter(entry => entry.firstBlock === firstBlock);
+        }
+        linkFile(source, destination) {
+            var entry = this.requireEntry(source);
+            this.validateFilename(destination);
+            if (this.findEntry(destination) !== null) {
+                throw new Error("File already exists: " + destination);
+            }
+            var directoryKey = this.getDirectoryKeys().find(key => !this.isUsed(key));
+            if (!directoryKey) {
+                throw new Error("No available directory entries.");
+            }
+            // Create another directory entry pointing
+            // to the same underlying data blocks.
+            this.writeBlock(directoryKey, this.makeDirectoryEntry(destination, entry.size, entry.created, entry.firstBlock));
+        }
         writeFile(name, text) {
             var entry = this.requireEntry(name);
             var encoded = this.encode(text);
@@ -200,15 +217,23 @@ var TSOS;
                     this.releaseBlock(key);
                 }
             }
-            // Update directory metadata.
-            this.writeBlock(entry.key, this.makeDirectoryEntry(name, size, entry.created, this.encodePointer(selected[0])));
+            // Update metadata for every hard link.
+            var links = this.getLinkedEntries(entry.firstBlock);
+            for (var linkedEntry of links) {
+                this.writeBlock(linkedEntry.key, this.makeDirectoryEntry(linkedEntry.name, size, linkedEntry.created, this.encodePointer(selected[0])));
+            }
         }
         deleteFile(name) {
             var entry = this.requireEntry(name);
-            var chain = this.getChain(entry.firstBlock);
-            for (var key of chain) {
-                this.releaseBlock(key);
+            var links = this.getLinkedEntries(entry.firstBlock);
+            // Only release data when deleting the final link.
+            if (links.length === 1) {
+                var chain = this.getChain(entry.firstBlock);
+                for (var key of chain) {
+                    this.releaseBlock(key);
+                }
             }
+            // Release this directory entry.
             this.releaseBlock(entry.key);
         }
         copyFile(source, destination) {

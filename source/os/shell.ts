@@ -16,6 +16,8 @@ module TSOS {
         // Properties
         public promptStr = ">";
         public commandList = [];
+        public aliases: Map<string, string> =
+    new Map<string, string>();
         public curses = "[fuvg],[cvff],[shpx],[phag],[pbpxfhpxre],[zbgureshpxre],[gvgf]";
         public apologies = "[sorry]";
 
@@ -208,6 +210,24 @@ sc = new ShellCommand(
 );
 this.commandList.push(sc);
 
+// link
+sc = new ShellCommand(
+    this.shellLink,
+    "link",
+    "<filename> <newfilename> - Create a hard link."
+);
+
+this.commandList.push(sc);
+
+// alias
+sc = new ShellCommand(
+    this.shellAlias,
+    "alias",
+    "<command> <alias> - Create a command alias."
+);
+
+this.commandList.push(sc);
+
             // help
             sc = new ShellCommand(
                 this.shellHelp,
@@ -361,6 +381,11 @@ public execute(fn, args?) {
             retVal.command =
                 match[1].toLowerCase();
 
+// Resolve aliases before parsing arguments.
+retVal.command =
+    this.aliases.get(retVal.command) ||
+    retVal.command;
+
             var rawArgs = match[2] || "";
 
             if (retVal.command === "write") {
@@ -381,12 +406,13 @@ public execute(fn, args?) {
             }
 
             var fileCommands = [
-                "create",
-                "read",
-                "delete",
-                "copy",
-                "rename"
-            ];
+    "create",
+    "read",
+    "delete",
+    "copy",
+    "rename",
+    "link"
+];
 
             if (!fileCommands.includes(
                 retVal.command
@@ -622,6 +648,100 @@ private static diskCommand(
             "Disk error: " + message
         );
     }
+}
+
+public shellLink(args: string[]): void {
+
+    if (args.length !== 2) {
+
+        _StdOut.putText(
+            "Usage: link <filename> <newfilename>"
+        );
+
+        return;
+    }
+
+    Shell.diskCommand(() => {
+
+        _krnDiskDriver.linkFile(
+            args[0],
+            args[1]
+        );
+
+        _StdOut.putText(
+            "Hard link created: " + args[1]
+        );
+    });
+}
+
+public shellAlias(args: string[]): void {
+
+    if (args.length !== 2) {
+
+        _StdOut.putText(
+            "Usage: alias <command> <alias>"
+        );
+
+        return;
+    }
+
+    var original = args[0].toLowerCase();
+
+    var alias = args[1].toLowerCase();
+
+    var command = _OsShell.commandList.find(
+        item => item.command === original
+    );
+
+    if (!command) {
+
+        _StdOut.putText(
+            "Command not found: " + original
+        );
+
+        return;
+    }
+
+    if (!/^[a-z0-9_-]+$/.test(alias)) {
+
+        _StdOut.putText(
+            "Invalid alias name."
+        );
+
+        return;
+    }
+
+    if (_OsShell.commandList.some(
+        item => item.command === alias
+    )) {
+
+        _StdOut.putText(
+            "Command already exists: " + alias
+        );
+
+        return;
+    }
+
+    var canonical =
+        _OsShell.aliases.get(original) ||
+        original;
+
+    _OsShell.aliases.set(
+        alias,
+        canonical
+    );
+
+    var aliasCommand = new ShellCommand(
+        command.func,
+        alias,
+        "- Alias for " + canonical
+    );
+
+    _OsShell.commandList.push(aliasCommand);
+
+    _StdOut.putText(
+        alias + " is now an alias for " + canonical
+    );
 }
 
 public shellCreate(args: string[]): void {
