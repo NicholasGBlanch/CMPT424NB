@@ -453,6 +453,123 @@ public schedulerCycle(): void {
     }
 }
 
+public killProcess(pid: number): boolean {
+
+    var pcb = _MemoryManager.getPCB(pid);
+
+    if (pcb === null ||
+        pcb.state === "Terminated") {
+
+        return false;
+    }
+
+    // Terminate the currently running process.
+    if (pcb.state === "Running") {
+
+        if (_CPU.isExecuting) {
+
+            _CPU.isExecuting = false;
+            _StepRequested = false;
+
+            _KernelInterruptQueue.enqueue(
+                new Interrupt(PROCESS_EXIT_IRQ, [])
+            );
+        }
+
+    } else {
+
+        // Remove the process from the ready queue.
+        this.readyQueue = this.readyQueue.filter(
+            process => process.pid !== pid
+        );
+
+        pcb.state = "Terminated";
+
+        _MemoryManager.releasePartition(pcb);
+    }
+
+    Control.hostLog(
+        "Kill requested for PID " + pid,
+        "Kernel"
+    );
+
+    return true;
+}
+
+public killAllProcesses(): void {
+
+    var current = _MemoryManager.currentPCB;
+
+    if (current !== null &&
+        current.state === "Running") {
+
+        this.saveContext(current);
+    }
+
+    _CPU.isExecuting = false;
+    _StepRequested = false;
+
+    this.readyQueue = [];
+    this.quantumCounter = 0;
+
+    for (var pcb of _MemoryManager.residentList) {
+
+        pcb.state = "Terminated";
+
+        _MemoryManager.releasePartition(pcb);
+    }
+
+    // Remove obsolete process-related interrupts.
+    var remaining: Interrupt[] = [];
+
+    while (_KernelInterruptQueue.getSize() > 0) {
+
+        var interrupt =
+            _KernelInterruptQueue.dequeue();
+
+        if (interrupt.irq !== PROCESS_EXIT_IRQ &&
+            interrupt.irq !== CONTEXT_SWITCH_IRQ &&
+            interrupt.irq !== SYSTEM_CALL_IRQ) {
+
+            remaining.push(interrupt);
+        }
+    }
+
+    for (var pendingInterrupt of remaining) {
+
+    _KernelInterruptQueue.enqueue(pendingInterrupt);
+}
+
+    Control.hostLog(
+        "All processes terminated.",
+        "Kernel"
+    );
+}
+
+public clearMemory(): boolean {
+
+    // Do not clear memory during active execution.
+    if (_CPU.isExecuting ||
+        this.readyQueue.length > 0 ||
+        (_MemoryManager.currentPCB !== null &&
+         _MemoryManager.currentPCB.state === "Running")) {
+
+        return false;
+    }
+
+    this.killAllProcesses();
+
+    _Memory.init();
+
+    _MemoryAccessor.setBounds(0, 256);
+
+    _MemoryManager.currentPCB = null;
+
+    _CPU.init();
+
+    return true;
+}
+
         public krnTimerISR() {
             // The built-in TIMER (not clock) Interrupt Service Routine (as opposed to an ISR coming from a device driver). {
             // Check multiprogramming parameters and enforce quanta here. Call the scheduler / context switch here if necessary.

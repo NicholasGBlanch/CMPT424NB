@@ -103,6 +103,51 @@ sc = new ShellCommand(
 
 this.commandList[this.commandList.length] = sc;
 
+// ps
+sc = new ShellCommand(
+    this.shellPs,
+    "ps",
+    "- Display all processes and their states."
+);
+
+this.commandList.push(sc);
+
+// kill
+sc = new ShellCommand(
+    this.shellKill,
+    "kill",
+    "<pid> - Terminate a process."
+);
+
+this.commandList.push(sc);
+
+// killall
+sc = new ShellCommand(
+    this.shellKillAll,
+    "killall",
+    "- Terminate all processes."
+);
+
+this.commandList.push(sc);
+
+// clearmem
+sc = new ShellCommand(
+    this.shellClearMem,
+    "clearmem",
+    "- Clear all memory partitions."
+);
+
+this.commandList.push(sc);
+
+// q
+sc = new ShellCommand(
+    this.shellQuantum,
+    "q",
+    "<int> - Set the Round Robin quantum."
+);
+
+this.commandList.push(sc);
+
             // help
             sc = new ShellCommand(
                 this.shellHelp,
@@ -362,6 +407,112 @@ public execute(fn, args?) {
         public shellBSOD(args: string[]) {
             _Kernel.krnTrapError("Test BSOD");
         }
+
+        public shellPs(args: string[]): void {
+
+    var processes = _MemoryManager.residentList;
+
+    if (processes.length === 0) {
+
+        _StdOut.putText("No processes.");
+
+        return;
+    }
+
+    for (var pcb of processes) {
+
+        _StdOut.advanceLine();
+
+        _StdOut.putText(
+            "PID: " + pcb.pid +
+            " | State: " + pcb.state +
+            " | Location: " + pcb.location
+        );
+    }
+}
+
+public shellKill(args: string[]): void {
+
+    if (args.length !== 1 ||
+        !/^\d+$/.test(args[0])) {
+
+        _StdOut.putText("Usage: kill <pid>");
+
+        return;
+    }
+
+    var pid = Number(args[0]);
+
+    if (_Kernel.killProcess(pid)) {
+
+        _StdOut.putText(
+            "Termination requested for PID " + pid
+        );
+
+    } else {
+
+        _StdOut.putText(
+            "No active process with PID " + pid
+        );
+    }
+}
+
+public shellKillAll(args: string[]): void {
+
+    _Kernel.killAllProcesses();
+
+    _StdOut.putText(
+        "All processes terminated."
+    );
+}
+
+public shellClearMem(args: string[]): void {
+
+    if (_Kernel.clearMemory()) {
+
+        _StdOut.putText(
+            "All memory partitions cleared."
+        );
+
+    } else {
+
+        _StdOut.putText(
+            "Cannot clear memory while processes are executing."
+        );
+    }
+}
+
+public shellQuantum(args: string[]): void {
+
+    if (args.length !== 1 ||
+        !/^\d+$/.test(args[0])) {
+
+        _StdOut.putText(
+            "Usage: q <positive integer>"
+        );
+
+        return;
+    }
+
+    var quantum = Number(args[0]);
+
+    if (!Number.isSafeInteger(quantum) ||
+        quantum <= 0) {
+
+        _StdOut.putText(
+            "Quantum must be a positive integer."
+        );
+
+        return;
+    }
+
+    _Kernel.quantum = quantum;
+    _Kernel.quantumCounter = 0;
+
+    _StdOut.putText(
+        "Round Robin quantum set to " + quantum
+    );
+}
 
 public shellRunAll(args: string[]): void {
 

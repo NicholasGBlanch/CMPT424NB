@@ -121,6 +121,69 @@ module TSOS {
                 }
             }
 
+var processQueueDisplay =
+    document.getElementById("processQueueDisplay");
+
+if (processQueueDisplay && _Kernel) {
+
+    var processRows: string[] = [];
+
+    processRows.push(
+        "Scheduler: Round Robin"
+    );
+
+    processRows.push(
+        "Quantum: " + _Kernel.quantum +
+        " | Used: " + _Kernel.quantumCounter
+    );
+
+    processRows.push("");
+
+    processRows.push(
+        "Ready Queue: " +
+        _Kernel.readyQueue.map(
+            pcb => pcb.pid
+        ).join(" -> ")
+    );
+
+    processRows.push("");
+
+    processRows.push(
+        "PID".padEnd(6) +
+        "State".padEnd(13) +
+        "Location".padEnd(10) +
+        "Segment".padEnd(9) +
+        "Base".padEnd(8) +
+        "Limit".padEnd(8) +
+        "Priority".padEnd(10) +
+        "CPU".padEnd(6) +
+        "Wait".padEnd(7) +
+        "Turnaround"
+    );
+
+    for (var process of _MemoryManager.residentList) {
+
+        processRows.push(
+            String(process.pid).padEnd(6) +
+            process.state.padEnd(13) +
+            process.location.padEnd(10) +
+            String(process.segment).padEnd(9) +
+            process.base.toString(16)
+                .toUpperCase()
+                .padStart(4, "0")
+                .padEnd(8) +
+            String(process.limit).padEnd(8) +
+            String(process.priority).padEnd(10) +
+            String(process.cpuCycles).padEnd(6) +
+            String(process.waitTime).padEnd(7) +
+            String(process.turnaroundTime)
+        );
+    }
+
+    processQueueDisplay.textContent =
+        processRows.join("\n");
+}
+
             if (memoryDisplay) {
                 var rows: string[] = [];
 
