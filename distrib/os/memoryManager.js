@@ -19,7 +19,7 @@ var TSOS;
                 throw new Error("Each byte must contain two hex digits.");
             }
             var byteCount = hex.length / 2;
-            if (byteCount > _Memory.size) {
+            if (byteCount > 256) {
                 throw new Error("Program exceeds 256 bytes.");
             }
             // All validation passed. Replace the previous program.

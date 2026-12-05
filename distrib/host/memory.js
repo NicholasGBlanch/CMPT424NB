@@ -3,7 +3,7 @@ var TSOS;
     class Memory {
         size;
         bytes;
-        constructor(size = 256) {
+        constructor(size = 768) {
             this.size = size;
             this.bytes = new Array(this.size);
             this.init();

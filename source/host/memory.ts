@@ -4,7 +4,7 @@ module TSOS {
 
         public bytes: number[];
 
-        constructor(public size: number = 256) {
+constructor(public size: number = 768) {
             this.bytes = new Array(this.size);
             this.init();
         }
