@@ -172,6 +172,7 @@ var TSOS;
                         pcb.Yreg = _CPU.Yreg;
                         pcb.Zflag = _CPU.Zflag;
                         pcb.state = "Terminated";
+                        _MemoryManager.releasePartition(pcb);
                         this.krnTrace("Process " + pcb.pid + " terminated.");
                     }
                     _StdOut.advanceLine();

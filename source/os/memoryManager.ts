@@ -3,16 +3,19 @@ module TSOS {
     export class MemoryManager {
 
         public currentPCB: PCB | null = null;
+
+        public residentList: PCB[] = [];
+
+        public partitions: boolean[] = [
+            false, false, false
+        ];
+
         private nextPID: number = 0;
 
         public loadProgram(program: string): PCB {
 
-            if (_CPU.isExecuting) {
-                throw new Error("Cannot load while a program is running.");
-            }
-
-            // Part Two allows hexadecimal digits and spaces.
             if (!/^[0-9a-fA-F ]+$/.test(program)) {
+
                 throw new Error(
                     "Program must contain only hexadecimal digits and spaces."
                 );
@@ -25,7 +28,9 @@ module TSOS {
             }
 
             if (hex.length % 2 !== 0) {
-                throw new Error("Each byte must contain two hex digits.");
+                throw new Error(
+                    "Each byte must contain two hex digits."
+                );
             }
 
             var byteCount = hex.length / 2;
@@ -34,20 +39,91 @@ module TSOS {
                 throw new Error("Program exceeds 256 bytes.");
             }
 
-            // All validation passed. Replace the previous program.
-            _Memory.init();
+            // Find an available memory partition.
+            var segment = this.partitions.indexOf(false);
 
-            for (var i = 0; i < byteCount; i++) {
-                var byteText = hex.substring(i * 2, i * 2 + 2);
-                var value = parseInt(byteText, 16);
-
-                _MemoryAccessor.write(i, value);
+            if (segment === -1) {
+                throw new Error(
+                    "Memory is full. No available partitions."
+                );
             }
 
-            this.currentPCB = new PCB(this.nextPID);
-            this.nextPID++;
+            var base = segment * 256;
 
-            return this.currentPCB;
+            // Clear only the selected partition.
+            for (var i = 0; i < 256; i++) {
+                _Memory.bytes[base + i] = 0;
+            }
+
+            // Copy the program into its partition.
+            for (var i = 0; i < byteCount; i++) {
+
+                var byteText = hex.substring(
+                    i * 2,
+                    i * 2 + 2
+                );
+
+                var value = parseInt(byteText, 16);
+
+                _Memory.bytes[base + i] = value;
+            }
+
+            // Create a new process.
+            var pcb = new PCB(this.nextPID++);
+
+            pcb.segment = segment;
+            pcb.base = base;
+            pcb.limit = 256;
+            pcb.location = "Memory";
+            pcb.state = "Resident";
+
+            // Mark the partition as occupied.
+            this.partitions[segment] = true;
+
+            this.residentList.push(pcb);
+
+            // Display the loaded process when CPU is idle.
+            if (!_CPU.isExecuting &&
+                (this.currentPCB === null ||
+                 this.currentPCB.state !== "Running")) {
+
+                this.currentPCB = pcb;
+            }
+
+            return pcb;
+        }
+
+        public getPCB(pid: number): PCB | null {
+
+            for (var pcb of this.residentList) {
+
+                if (pcb.pid === pid) {
+                    return pcb;
+                }
+            }
+
+            return null;
+        }
+
+        public releasePartition(pcb: PCB): void {
+
+            if (pcb.location !== "Memory") {
+                return;
+            }
+
+            if (pcb.segment >= 0 && pcb.segment < 3) {
+
+                this.partitions[pcb.segment] = false;
+
+                pcb.location = "None";
+            }
+        }
+
+        public getResidentProcesses(): PCB[] {
+
+            return this.residentList.filter(
+                pcb => pcb.state === "Resident"
+            );
         }
     }
 }

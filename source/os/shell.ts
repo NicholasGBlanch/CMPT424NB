@@ -354,36 +354,75 @@ public execute(fn, args?) {
             _Kernel.krnTrapError("Test BSOD");
         }
 
-                public shellRun(args: string[]): void {
-            if (args.length !== 1 || !/^\d+$/.test(args[0])) {
-                _StdOut.putText("Usage: run <pid>");
-                return;
-            }
+public shellRun(args: string[]): void {
 
-            if (_CPU.isExecuting) {
-                _StdOut.putText("A program is already running.");
-                return;
-            }
+    if (args.length !== 1 ||
+        !/^\d+$/.test(args[0])) {
 
-            var pid = Number(args[0]);
-            var pcb = _MemoryManager.currentPCB;
+        _StdOut.putText("Usage: run <pid>");
+        return;
+    }
 
-            if (pcb === null || pcb.pid !== pid) {
-                _StdOut.putText("No loaded program with PID " + pid + ".");
-                return;
-            }
+    if (_CPU.isExecuting ||
+        (_MemoryManager.currentPCB !== null &&
+         _MemoryManager.currentPCB.state === "Running")) {
 
-            if (pcb.state !== "Resident") {
-                _StdOut.putText("Load the program again before running it.");
-                return;
-            }
+        _StdOut.putText(
+            "A program is already running."
+        );
 
-            _CPU.init();
-            pcb.state = "Running";
-            _CPU.isExecuting = true;
+        return;
+    }
 
-            _StdOut.putText("Running PID " + pid + ".");
-        }
+    var pid = Number(args[0]);
+
+    var pcb = _MemoryManager.getPCB(pid);
+
+    if (pcb === null) {
+
+        _StdOut.putText(
+            "No loaded program with PID " + pid + "."
+        );
+
+        return;
+    }
+
+    if (pcb.state !== "Resident") {
+
+        _StdOut.putText(
+            "Process is not in the Resident state."
+        );
+
+        return;
+    }
+
+    // Select the requested process.
+    _MemoryManager.currentPCB = pcb;
+
+    // Configure the process's memory boundaries.
+    _MemoryAccessor.setBounds(
+        pcb.base,
+        pcb.limit
+    );
+
+    // Restore CPU register values.
+    _CPU.init();
+
+    _CPU.PC = pcb.PC;
+    _CPU.IR = pcb.IR;
+    _CPU.Acc = pcb.Acc;
+    _CPU.Xreg = pcb.Xreg;
+    _CPU.Yreg = pcb.Yreg;
+    _CPU.Zflag = pcb.Zflag;
+
+    pcb.state = "Running";
+
+    _CPU.isExecuting = true;
+
+    _StdOut.putText(
+        "Running PID " + pid + "."
+    );
+}
 
                 // Loads the user program into memory and displays its PID.
         public shellLoad(args: string[]): void {

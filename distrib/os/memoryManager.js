@@ -2,12 +2,12 @@ var TSOS;
 (function (TSOS) {
     class MemoryManager {
         currentPCB = null;
+        residentList = [];
+        partitions = [
+            false, false, false
+        ];
         nextPID = 0;
         loadProgram(program) {
-            if (_CPU.isExecuting) {
-                throw new Error("Cannot load while a program is running.");
-            }
-            // Part Two allows hexadecimal digits and spaces.
             if (!/^[0-9a-fA-F ]+$/.test(program)) {
                 throw new Error("Program must contain only hexadecimal digits and spaces.");
             }
@@ -22,16 +22,59 @@ var TSOS;
             if (byteCount > 256) {
                 throw new Error("Program exceeds 256 bytes.");
             }
-            // All validation passed. Replace the previous program.
-            _Memory.init();
+            // Find an available memory partition.
+            var segment = this.partitions.indexOf(false);
+            if (segment === -1) {
+                throw new Error("Memory is full. No available partitions.");
+            }
+            var base = segment * 256;
+            // Clear only the selected partition.
+            for (var i = 0; i < 256; i++) {
+                _Memory.bytes[base + i] = 0;
+            }
+            // Copy the program into its partition.
             for (var i = 0; i < byteCount; i++) {
                 var byteText = hex.substring(i * 2, i * 2 + 2);
                 var value = parseInt(byteText, 16);
-                _MemoryAccessor.write(i, value);
+                _Memory.bytes[base + i] = value;
             }
-            this.currentPCB = new TSOS.PCB(this.nextPID);
-            this.nextPID++;
-            return this.currentPCB;
+            // Create a new process.
+            var pcb = new TSOS.PCB(this.nextPID++);
+            pcb.segment = segment;
+            pcb.base = base;
+            pcb.limit = 256;
+            pcb.location = "Memory";
+            pcb.state = "Resident";
+            // Mark the partition as occupied.
+            this.partitions[segment] = true;
+            this.residentList.push(pcb);
+            // Display the loaded process when CPU is idle.
+            if (!_CPU.isExecuting &&
+                (this.currentPCB === null ||
+                    this.currentPCB.state !== "Running")) {
+                this.currentPCB = pcb;
+            }
+            return pcb;
+        }
+        getPCB(pid) {
+            for (var pcb of this.residentList) {
+                if (pcb.pid === pid) {
+                    return pcb;
+                }
+            }
+            return null;
+        }
+        releasePartition(pcb) {
+            if (pcb.location !== "Memory") {
+                return;
+            }
+            if (pcb.segment >= 0 && pcb.segment < 3) {
+                this.partitions[pcb.segment] = false;
+                pcb.location = "None";
+            }
+        }
+        getResidentProcesses() {
+            return this.residentList.filter(pcb => pcb.state === "Resident");
         }
     }
     TSOS.MemoryManager = MemoryManager;
