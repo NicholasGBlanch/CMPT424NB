@@ -68,6 +68,14 @@ var TSOS;
                 pcb.state = "Terminated";
                 this.krnTrace("Process " + pcb.pid + " terminated during shutdown.");
             }
+            // Terminate all remaining processes.
+            for (var process of _MemoryManager.residentList) {
+                process.state = "Terminated";
+                _MemoryManager.releasePartition(process);
+            }
+            // Empty the ready queue.
+            this.readyQueue = [];
+            this.quantumCounter = 0;
             // Discard pending interrupts.
             while (_KernelInterruptQueue.getSize() > 0) {
                 _KernelInterruptQueue.dequeue();
@@ -85,7 +93,10 @@ var TSOS;
             this.krnTrace("end shutdown OS");
         }
         krnOnCPUClockPulse() {
-            // Handle interrupts even when single-step mode is paused.
+            if (this.isShutdown) {
+                return;
+            }
+            // Process pending interrupts first.
             if (_KernelInterruptQueue.getSize() > 0) {
                 var interrupt = _KernelInterruptQueue.dequeue();
                 this.krnInterruptHandler(interrupt.irq, interrupt.params);
@@ -94,11 +105,18 @@ var TSOS;
                 if (!_SingleStep || _StepRequested) {
                     _StepRequested = false;
                     _CPU.cycle();
+                    // Count one completed instruction cycle.
+                    this.schedulerCycle();
                 }
             }
             else {
                 _StepRequested = false;
-                this.krnTrace("Idle");
+                if (this.readyQueue.length > 0) {
+                    this.dispatchNext();
+                }
+                else {
+                    this.krnTrace("Idle");
+                }
             }
         }
         //
@@ -176,7 +194,13 @@ var TSOS;
                         this.krnTrace("Process " + pcb.pid + " terminated.");
                     }
                     _StdOut.advanceLine();
-                    _OsShell.putPrompt();
+                    this.dispatchNext();
+                    if (!_CPU.isExecuting) {
+                        _OsShell.putPrompt();
+                    }
+                    break;
+                case CONTEXT_SWITCH_IRQ:
+                    this.contextSwitch();
                     break;
                 default:
                     this.krnTrapError("Invalid Interrupt Request. irq=" + irq + " params=[" + params + "]");
@@ -192,6 +216,88 @@ var TSOS;
                 this.krnTrace("Process " + pcb.pid + " interrupted by Ctrl+C.");
                 _StdOut.putText("^C");
                 _KernelInterruptQueue.enqueue(new TSOS.Interrupt(PROCESS_EXIT_IRQ, []));
+            }
+        }
+        // Round Robin scheduling
+        readyQueue = [];
+        quantum = 6;
+        quantumCounter = 0;
+        enqueueProcess(pcb) {
+            if (pcb.state !== "Resident") {
+                return;
+            }
+            pcb.state = "Ready";
+            this.readyQueue.push(pcb);
+            TSOS.Control.hostLog("PID " + pcb.pid + " added to ready queue.", "Scheduler");
+        }
+        // Save the current CPU registers into a PCB.
+        saveContext(pcb) {
+            pcb.PC = _CPU.PC;
+            pcb.IR = _CPU.IR;
+            pcb.Acc = _CPU.Acc;
+            pcb.Xreg = _CPU.Xreg;
+            pcb.Yreg = _CPU.Yreg;
+            pcb.Zflag = _CPU.Zflag;
+        }
+        // Dispatcher: select the next ready process.
+        dispatchNext() {
+            this.quantumCounter = 0;
+            _StepRequested = false;
+            if (this.readyQueue.length === 0) {
+                _CPU.isExecuting = false;
+                return;
+            }
+            var pcb = this.readyQueue.shift();
+            _MemoryManager.currentPCB = pcb;
+            _MemoryAccessor.setBounds(pcb.base, pcb.limit);
+            _CPU.PC = pcb.PC;
+            _CPU.IR = pcb.IR;
+            _CPU.Acc = pcb.Acc;
+            _CPU.Xreg = pcb.Xreg;
+            _CPU.Yreg = pcb.Yreg;
+            _CPU.Zflag = pcb.Zflag;
+            pcb.state = "Running";
+            _CPU.isExecuting = true;
+            TSOS.Control.hostLog("Dispatching PID " + pcb.pid, "Dispatcher");
+        }
+        // Save the running process and dispatch the next one.
+        contextSwitch() {
+            var pcb = _MemoryManager.currentPCB;
+            if (!_CPU.isExecuting ||
+                pcb === null ||
+                pcb.state !== "Running") {
+                return;
+            }
+            if (this.readyQueue.length === 0) {
+                this.quantumCounter = 0;
+                return;
+            }
+            this.saveContext(pcb);
+            pcb.state = "Ready";
+            this.readyQueue.push(pcb);
+            TSOS.Control.hostLog("Context switch from PID " + pcb.pid, "Scheduler");
+            this.dispatchNext();
+        }
+        // Called after each completed CPU instruction.
+        schedulerCycle() {
+            var pcb = _MemoryManager.currentPCB;
+            if (pcb === null ||
+                pcb.state !== "Running") {
+                return;
+            }
+            pcb.cpuCycles++;
+            pcb.turnaroundTime++;
+            for (var waiting of this.readyQueue) {
+                waiting.waitTime++;
+                waiting.turnaroundTime++;
+            }
+            this.quantumCounter++;
+            if (this.quantumCounter >= this.quantum) {
+                this.quantumCounter = 0;
+                if (_CPU.isExecuting &&
+                    this.readyQueue.length > 0) {
+                    _KernelInterruptQueue.enqueue(new TSOS.Interrupt(CONTEXT_SWITCH_IRQ, []));
+                }
             }
         }
         krnTimerISR() {

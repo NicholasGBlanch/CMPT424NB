@@ -46,6 +46,9 @@ var TSOS;
             // run
             sc = new TSOS.ShellCommand(this.shellRun, "run", "<pid> - Runs the loaded program.");
             this.commandList[this.commandList.length] = sc;
+            // runall
+            sc = new TSOS.ShellCommand(this.shellRunAll, "runall", "- Execute all resident programs.");
+            this.commandList[this.commandList.length] = sc;
             // help
             sc = new TSOS.ShellCommand(this.shellHelp, "help", "- This is the help command. Seek help.");
             this.commandList[this.commandList.length] = sc;
@@ -208,43 +211,47 @@ var TSOS;
         shellBSOD(args) {
             _Kernel.krnTrapError("Test BSOD");
         }
+        shellRunAll(args) {
+            var residents = _MemoryManager.getResidentProcesses();
+            if (residents.length === 0) {
+                _StdOut.putText("No resident programs to execute.");
+                return;
+            }
+            for (var pcb of residents) {
+                _Kernel.enqueueProcess(pcb);
+            }
+            var current = _MemoryManager.currentPCB;
+            if (!_CPU.isExecuting &&
+                (current === null ||
+                    current.state !== "Running")) {
+                _Kernel.dispatchNext();
+            }
+            _StdOut.putText(residents.length + " programs scheduled.");
+        }
         shellRun(args) {
             if (args.length !== 1 ||
                 !/^\d+$/.test(args[0])) {
                 _StdOut.putText("Usage: run <pid>");
                 return;
             }
-            if (_CPU.isExecuting ||
-                (_MemoryManager.currentPCB !== null &&
-                    _MemoryManager.currentPCB.state === "Running")) {
-                _StdOut.putText("A program is already running.");
-                return;
-            }
             var pid = Number(args[0]);
             var pcb = _MemoryManager.getPCB(pid);
             if (pcb === null) {
-                _StdOut.putText("No loaded program with PID " + pid + ".");
+                _StdOut.putText("Process not found.");
                 return;
             }
             if (pcb.state !== "Resident") {
                 _StdOut.putText("Process is not in the Resident state.");
                 return;
             }
-            // Select the requested process.
-            _MemoryManager.currentPCB = pcb;
-            // Configure the process's memory boundaries.
-            _MemoryAccessor.setBounds(pcb.base, pcb.limit);
-            // Restore CPU register values.
-            _CPU.init();
-            _CPU.PC = pcb.PC;
-            _CPU.IR = pcb.IR;
-            _CPU.Acc = pcb.Acc;
-            _CPU.Xreg = pcb.Xreg;
-            _CPU.Yreg = pcb.Yreg;
-            _CPU.Zflag = pcb.Zflag;
-            pcb.state = "Running";
-            _CPU.isExecuting = true;
-            _StdOut.putText("Running PID " + pid + ".");
+            _Kernel.enqueueProcess(pcb);
+            var current = _MemoryManager.currentPCB;
+            if (!_CPU.isExecuting &&
+                (current === null ||
+                    current.state !== "Running")) {
+                _Kernel.dispatchNext();
+            }
+            _StdOut.putText("Process " + pid + " scheduled.");
         }
         // Loads the user program into memory and displays its PID.
         shellLoad(args) {

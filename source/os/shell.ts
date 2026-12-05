@@ -1,4 +1,4 @@
-/* ------------
+﻿/* ------------
    Shell.ts
 
    The OS Shell - The "command line interface" (CLI) for the console.
@@ -93,6 +93,15 @@ module TSOS {
                 "<pid> - Runs the loaded program."
             );
             this.commandList[this.commandList.length] = sc;
+
+// runall
+sc = new ShellCommand(
+    this.shellRunAll,
+    "runall",
+    "- Execute all resident programs."
+);
+
+this.commandList[this.commandList.length] = sc;
 
             // help
             sc = new ShellCommand(
@@ -354,22 +363,45 @@ public execute(fn, args?) {
             _Kernel.krnTrapError("Test BSOD");
         }
 
+public shellRunAll(args: string[]): void {
+
+    var residents =
+        _MemoryManager.getResidentProcesses();
+
+    if (residents.length === 0) {
+
+        _StdOut.putText(
+            "No resident programs to execute."
+        );
+
+        return;
+    }
+
+    for (var pcb of residents) {
+
+        _Kernel.enqueueProcess(pcb);
+    }
+
+    var current = _MemoryManager.currentPCB;
+
+    if (!_CPU.isExecuting &&
+        (current === null ||
+         current.state !== "Running")) {
+
+        _Kernel.dispatchNext();
+    }
+
+    _StdOut.putText(
+        residents.length + " programs scheduled."
+    );
+}
+
 public shellRun(args: string[]): void {
 
     if (args.length !== 1 ||
         !/^\d+$/.test(args[0])) {
 
         _StdOut.putText("Usage: run <pid>");
-        return;
-    }
-
-    if (_CPU.isExecuting ||
-        (_MemoryManager.currentPCB !== null &&
-         _MemoryManager.currentPCB.state === "Running")) {
-
-        _StdOut.putText(
-            "A program is already running."
-        );
 
         return;
     }
@@ -380,9 +412,7 @@ public shellRun(args: string[]): void {
 
     if (pcb === null) {
 
-        _StdOut.putText(
-            "No loaded program with PID " + pid + "."
-        );
+        _StdOut.putText("Process not found.");
 
         return;
     }
@@ -396,33 +426,22 @@ public shellRun(args: string[]): void {
         return;
     }
 
-    // Select the requested process.
-    _MemoryManager.currentPCB = pcb;
+    _Kernel.enqueueProcess(pcb);
 
-    // Configure the process's memory boundaries.
-    _MemoryAccessor.setBounds(
-        pcb.base,
-        pcb.limit
-    );
+    var current = _MemoryManager.currentPCB;
 
-    // Restore CPU register values.
-    _CPU.init();
+    if (!_CPU.isExecuting &&
+        (current === null ||
+         current.state !== "Running")) {
 
-    _CPU.PC = pcb.PC;
-    _CPU.IR = pcb.IR;
-    _CPU.Acc = pcb.Acc;
-    _CPU.Xreg = pcb.Xreg;
-    _CPU.Yreg = pcb.Yreg;
-    _CPU.Zflag = pcb.Zflag;
-
-    pcb.state = "Running";
-
-    _CPU.isExecuting = true;
+        _Kernel.dispatchNext();
+    }
 
     _StdOut.putText(
-        "Running PID " + pid + "."
+        "Process " + pid + " scheduled."
     );
 }
+
 
                 // Loads the user program into memory and displays its PID.
         public shellLoad(args: string[]): void {

@@ -21,6 +21,7 @@ const TIMER_IRQ: number = 0;  // Pages 23 (timer), 9 (interrupts), and 561 (inte
 const KEYBOARD_IRQ: number = 1;
 const SYSTEM_CALL_IRQ: number = 2;
 const PROCESS_EXIT_IRQ: number = 3;
+const CONTEXT_SWITCH_IRQ: number = 4;
 
 //
 // Global Variables
