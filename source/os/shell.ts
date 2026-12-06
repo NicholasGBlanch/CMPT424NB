@@ -228,6 +228,38 @@ sc = new ShellCommand(
 
 this.commandList.push(sc);
 
+// recover
+sc = new ShellCommand(
+    this.shellRecover,
+    "recover",
+    "<filename> - Recover a deleted file."
+);
+this.commandList.push(sc);
+
+// chkdsk
+sc = new ShellCommand(
+    this.shellCheckDisk,
+    "chkdsk",
+    "- Reclaim orphaned blocks."
+);
+this.commandList.push(sc);
+
+// defrag
+sc = new ShellCommand(
+    this.shellDefrag,
+    "defrag",
+    "- Compact active files on disk."
+);
+this.commandList.push(sc);
+
+// fsck
+sc = new ShellCommand(
+    this.shellFsck,
+    "fsck",
+    "- Check and defragment the file system."
+);
+this.commandList.push(sc);
+
             // help
             sc = new ShellCommand(
                 this.shellHelp,
@@ -411,7 +443,8 @@ retVal.command =
     "delete",
     "copy",
     "rename",
-    "link"
+    "link",
+    "recover"
 ];
 
             if (!fileCommands.includes(
@@ -648,6 +681,75 @@ private static diskCommand(
             "Disk error: " + message
         );
     }
+}
+
+public shellRecover(args: string[]): void {
+
+    if (args.length !== 1) {
+        _StdOut.putText("Usage: recover <filename>");
+        return;
+    }
+
+    Shell.diskCommand(() => {
+
+        _krnDiskDriver.recoverFile(args[0]);
+
+        _StdOut.putText(
+            "File recovered: " + args[0]
+        );
+    });
+}
+
+public shellCheckDisk(args: string[]): void {
+
+    Shell.diskCommand(() => {
+
+        var reclaimed =
+            _krnDiskDriver.checkDisk();
+
+        _StdOut.putText(
+            "Disk check completed. " +
+            reclaimed +
+            " orphaned blocks reclaimed."
+        );
+    });
+}
+
+public shellDefrag(args: string[]): void {
+
+    Shell.diskCommand(() => {
+
+        var blocks =
+            _krnDiskDriver.defragmentDisk();
+
+        _StdOut.putText(
+            "Defragmentation completed. " +
+            blocks +
+            " data blocks compacted. " +
+            "Deleted-file recovery records cleared."
+        );
+    });
+}
+
+public shellFsck(args: string[]): void {
+
+    Shell.diskCommand(() => {
+
+        var reclaimed =
+            _krnDiskDriver.checkDisk();
+
+        var blocks =
+            _krnDiskDriver.defragmentDisk();
+
+        _StdOut.putText(
+            "File system check completed. " +
+            reclaimed +
+            " orphaned blocks reclaimed; " +
+            blocks +
+            " data blocks compacted. " +
+            "Deleted-file recovery records cleared."
+        );
+    });
 }
 
 public shellLink(args: string[]): void {

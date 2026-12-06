@@ -89,6 +89,18 @@ var TSOS;
             // alias
             sc = new TSOS.ShellCommand(this.shellAlias, "alias", "<command> <alias> - Create a command alias.");
             this.commandList.push(sc);
+            // recover
+            sc = new TSOS.ShellCommand(this.shellRecover, "recover", "<filename> - Recover a deleted file.");
+            this.commandList.push(sc);
+            // chkdsk
+            sc = new TSOS.ShellCommand(this.shellCheckDisk, "chkdsk", "- Reclaim orphaned blocks.");
+            this.commandList.push(sc);
+            // defrag
+            sc = new TSOS.ShellCommand(this.shellDefrag, "defrag", "- Compact active files on disk.");
+            this.commandList.push(sc);
+            // fsck
+            sc = new TSOS.ShellCommand(this.shellFsck, "fsck", "- Check and defragment the file system.");
+            this.commandList.push(sc);
             // help
             sc = new TSOS.ShellCommand(this.shellHelp, "help", "- This is the help command. Seek help.");
             this.commandList[this.commandList.length] = sc;
@@ -198,7 +210,8 @@ var TSOS;
                 "delete",
                 "copy",
                 "rename",
-                "link"
+                "link",
+                "recover"
             ];
             if (!fileCommands.includes(retVal.command)) {
                 rawArgs = rawArgs.toLowerCase();
@@ -338,6 +351,45 @@ var TSOS;
                     : String(error);
                 _StdOut.putText("Disk error: " + message);
             }
+        }
+        shellRecover(args) {
+            if (args.length !== 1) {
+                _StdOut.putText("Usage: recover <filename>");
+                return;
+            }
+            Shell.diskCommand(() => {
+                _krnDiskDriver.recoverFile(args[0]);
+                _StdOut.putText("File recovered: " + args[0]);
+            });
+        }
+        shellCheckDisk(args) {
+            Shell.diskCommand(() => {
+                var reclaimed = _krnDiskDriver.checkDisk();
+                _StdOut.putText("Disk check completed. " +
+                    reclaimed +
+                    " orphaned blocks reclaimed.");
+            });
+        }
+        shellDefrag(args) {
+            Shell.diskCommand(() => {
+                var blocks = _krnDiskDriver.defragmentDisk();
+                _StdOut.putText("Defragmentation completed. " +
+                    blocks +
+                    " data blocks compacted. " +
+                    "Deleted-file recovery records cleared.");
+            });
+        }
+        shellFsck(args) {
+            Shell.diskCommand(() => {
+                var reclaimed = _krnDiskDriver.checkDisk();
+                var blocks = _krnDiskDriver.defragmentDisk();
+                _StdOut.putText("File system check completed. " +
+                    reclaimed +
+                    " orphaned blocks reclaimed; " +
+                    blocks +
+                    " data blocks compacted. " +
+                    "Deleted-file recovery records cleared.");
+            });
         }
         shellLink(args) {
             if (args.length !== 2) {

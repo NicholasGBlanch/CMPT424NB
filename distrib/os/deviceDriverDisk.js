@@ -31,6 +31,11 @@ var TSOS;
             if (!this.disk.formatted) {
                 throw new Error("Disk is not formatted.");
             }
+            if (!key.startsWith("0:") &&
+                data.startsWith("01") &&
+                this.disk.readBlock(key).startsWith("00")) {
+                this.invalidateRecoveryRecords(key);
+            }
             this.disk.writeBlock(key, data);
         }
         getDirectoryKeys() {
@@ -226,15 +231,19 @@ var TSOS;
         deleteFile(name) {
             var entry = this.requireEntry(name);
             var links = this.getLinkedEntries(entry.firstBlock);
-            // Only release data when deleting the final link.
             if (links.length === 1) {
                 var chain = this.getChain(entry.firstBlock);
                 for (var key of chain) {
                     this.releaseBlock(key);
                 }
+                // Mark the directory entry as recoverable.
+                var previous = this.readBlock(entry.key);
+                this.writeBlock(entry.key, "02" + previous.substring(2));
             }
-            // Release this directory entry.
-            this.releaseBlock(entry.key);
+            else {
+                // Another hard link still owns the data.
+                this.writeBlock(entry.key, "00".repeat(64));
+            }
         }
         copyFile(source, destination) {
             var contents = this.readFile(source);
@@ -254,6 +263,153 @@ var TSOS;
                 throw new Error("File already exists: " + newName);
             }
             this.writeBlock(entry.key, this.makeDirectoryEntry(newName, entry.size, entry.created, entry.firstBlock));
+        }
+        // Follow a deleted file's original block chain.
+        getDeletedChain(pointer) {
+            var chain = [];
+            while (pointer !== this.END) {
+                var address = this.decodePointer(pointer);
+                if (!this.getDataKeys().includes(address) ||
+                    chain.includes(address)) {
+                    throw new Error("Deleted file chain is corrupted.");
+                }
+                var block = this.readBlock(address);
+                if (block.substring(0, 2) !== "00") {
+                    throw new Error("Deleted file data has been reused.");
+                }
+                chain.push(address);
+                pointer = block.substring(2, 8);
+            }
+            return chain;
+        }
+        // Prevent recovery records from referring
+        // to data blocks that are about to be reused.
+        invalidateRecoveryRecords(address) {
+            for (var directoryKey of this.getDirectoryKeys()) {
+                var block = this.readBlock(directoryKey);
+                if (!block.startsWith("02")) {
+                    continue;
+                }
+                try {
+                    var chain = this.getDeletedChain(block.substring(2, 8));
+                    if (chain.includes(address)) {
+                        this.disk.writeBlock(directoryKey, "00".repeat(64));
+                    }
+                }
+                catch (error) {
+                    this.disk.writeBlock(directoryKey, "00".repeat(64));
+                }
+            }
+        }
+        recoverFile(name) {
+            if (this.findEntry(name) !== null) {
+                throw new Error("A file with that name already exists.");
+            }
+            for (var directoryKey of this.getDirectoryKeys()) {
+                var raw = this.readBlock(directoryKey);
+                if (!raw.startsWith("02")) {
+                    continue;
+                }
+                var entry = this.getEntry(directoryKey);
+                if (entry.name !== name) {
+                    continue;
+                }
+                var chain = this.getDeletedChain(entry.firstBlock);
+                var expected = Math.max(1, Math.ceil(entry.size / 60));
+                if (chain.length !== expected) {
+                    throw new Error("Deleted file is incomplete.");
+                }
+                // Restore the data blocks directly so
+                // recovery does not invalidate its own record.
+                for (var address of chain) {
+                    var previous = this.readBlock(address);
+                    this.disk.writeBlock(address, "01" + previous.substring(2));
+                }
+                this.disk.writeBlock(directoryKey, "01" + raw.substring(2));
+                return;
+            }
+            throw new Error("No recoverable file named " + name);
+        }
+        // Identify allocated blocks that are not
+        // referenced by any active directory entry.
+        checkDisk() {
+            var referenced = new Set();
+            for (var entry of this.listFiles(true)) {
+                var chain = this.getChain(entry.firstBlock);
+                for (var address of chain) {
+                    referenced.add(address);
+                }
+            }
+            var reclaimed = 0;
+            for (var dataKey of this.getDataKeys()) {
+                if (this.isUsed(dataKey) &&
+                    !referenced.has(dataKey)) {
+                    // Clear orphaned data and its pointer.
+                    this.writeBlock(dataKey, "00".repeat(64));
+                    reclaimed++;
+                }
+            }
+            return reclaimed;
+        }
+        // Compact active files into consecutive data blocks.
+        defragmentDisk() {
+            var entries = this.listFiles(true);
+            var dataKeys = this.getDataKeys();
+            var groups = [];
+            // Capture all file contents before changing disk.
+            // Group hard links so shared data is stored once.
+            var pointers = new Set();
+            for (var entry of entries) {
+                if (pointers.has(entry.firstBlock)) {
+                    continue;
+                }
+                pointers.add(entry.firstBlock);
+                var chain = this.getChain(entry.firstBlock);
+                var linkedEntries = this.getLinkedEntries(entry.firstBlock);
+                var expected = Math.max(1, Math.ceil(entry.size / 60));
+                if (chain.length !== expected) {
+                    throw new Error("Cannot defragment corrupted file: " +
+                        entry.name);
+                }
+                groups.push({
+                    entries: linkedEntries,
+                    blocks: chain.map(address => this.readBlock(address)
+                        .substring(8))
+                });
+            }
+            var required = groups.reduce((total, group) => total + group.blocks.length, 0);
+            if (required > dataKeys.length) {
+                throw new Error("Invalid disk allocation.");
+            }
+            // Discard old deleted-file recovery records.
+            for (var directoryKey of this.getDirectoryKeys()) {
+                if (!this.isUsed(directoryKey)) {
+                    this.writeBlock(directoryKey, "00".repeat(64));
+                }
+            }
+            // Clear the data area.
+            for (var dataKey of dataKeys) {
+                this.writeBlock(dataKey, "00".repeat(64));
+            }
+            var position = 0;
+            // Rewrite files in consecutive blocks.
+            for (var group of groups) {
+                var selected = dataKeys.slice(position, position + group.blocks.length);
+                for (var i = 0; i < selected.length; i++) {
+                    var nextPointer = i + 1 < selected.length
+                        ? this.encodePointer(selected[i + 1])
+                        : this.END;
+                    this.writeBlock(selected[i], "01" +
+                        nextPointer +
+                        group.blocks[i]);
+                }
+                // Update all hard links to the new location.
+                for (var linkedEntry of group.entries) {
+                    this.writeBlock(linkedEntry.key, this.makeDirectoryEntry(linkedEntry.name, linkedEntry.size, linkedEntry.created, this.encodePointer(selected[0])));
+                }
+                position += selected.length;
+            }
+            return position;
         }
         listFiles(showHidden = false) {
             var entries = [];
