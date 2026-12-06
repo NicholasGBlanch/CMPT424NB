@@ -11,6 +11,13 @@ var TSOS;
         }
         krnDiskDriverEntry() {
             this.status = "loaded";
+            if (this.disk.formatted) {
+                var staleFiles = this.listFiles(true).filter(file => /^\.fumos-swap-\d+$/.test(file.name));
+                for (var file of staleFiles) {
+                    this.deleteSwapFile(file.name);
+                    TSOS.Control.hostLog("Removed stale swap file: " + file.name, "Disk Driver");
+                }
+            }
         }
         isFormatted() {
             return this.disk.formatted;

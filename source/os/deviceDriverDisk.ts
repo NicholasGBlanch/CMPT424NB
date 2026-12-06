@@ -13,8 +13,26 @@ module TSOS {
         }
 
         public krnDiskDriverEntry(): void {
-            this.status = "loaded";
+
+    this.status = "loaded";
+
+    if (this.disk.formatted) {
+
+        var staleFiles = this.listFiles(true).filter(
+            file => /^\.fumos-swap-\d+$/.test(file.name)
+        );
+
+        for (var file of staleFiles) {
+
+            this.deleteSwapFile(file.name);
+
+            Control.hostLog(
+                "Removed stale swap file: " + file.name,
+                "Disk Driver"
+            );
         }
+    }
+}
 
         public isFormatted(): boolean {
             return this.disk.formatted;
