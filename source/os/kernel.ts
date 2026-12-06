@@ -322,6 +322,7 @@ public krnTerminateCurrentProcess(): void {
 }
 
 // Round Robin scheduling
+public scheduleAlgorithm: string = "rr";
 public readyQueue: PCB[] = [];
 public quantum: number = 6;
 public quantumCounter: number = 0;
@@ -366,8 +367,31 @@ public dispatchNext(): void {
         return;
     }
 
-    var pcb = this.readyQueue.shift();
+    var selectedIndex = 0;
 
+// Select the highest-priority process.
+// A lower number represents higher priority.
+if (this.scheduleAlgorithm === "priority") {
+
+    for (var i = 1;
+         i < this.readyQueue.length;
+         i++) {
+
+        if (
+            this.readyQueue[i].priority <
+            this.readyQueue[selectedIndex].priority
+        ) {
+
+            selectedIndex = i;
+        }
+    }
+}
+
+// Remove the selected process from the queue.
+var pcb = this.readyQueue.splice(
+    selectedIndex,
+    1
+)[0];
     _MemoryManager.currentPCB = pcb;
 
     _MemoryAccessor.setBounds(
@@ -394,6 +418,10 @@ public dispatchNext(): void {
 
 // Save the running process and dispatch the next one.
 public contextSwitch(): void {
+    if (this.scheduleAlgorithm !== "rr") {
+
+    return;
+}
 
     var pcb = _MemoryManager.currentPCB;
 
@@ -447,8 +475,8 @@ public schedulerCycle(): void {
 
     this.quantumCounter++;
 
-    if (this.quantumCounter >= this.quantum) {
-
+    if (this.scheduleAlgorithm === "rr" &&
+    this.quantumCounter >= this.quantum) {
         this.quantumCounter = 0;
 
         if (_CPU.isExecuting &&

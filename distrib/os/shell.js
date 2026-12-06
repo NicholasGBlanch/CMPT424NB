@@ -101,6 +101,12 @@ var TSOS;
             // fsck
             sc = new TSOS.ShellCommand(this.shellFsck, "fsck", "- Check and defragment the file system.");
             this.commandList.push(sc);
+            // getschedule
+            sc = new TSOS.ShellCommand(this.shellGetSchedule, "getschedule", "- Display the current scheduling algorithm.");
+            this.commandList.push(sc);
+            // setschedule
+            sc = new TSOS.ShellCommand(this.shellSetSchedule, "setschedule", "<rr|fcfs|priority> - Set the scheduling algorithm.");
+            this.commandList.push(sc);
             // help
             sc = new TSOS.ShellCommand(this.shellHelp, "help", "- This is the help command. Seek help.");
             this.commandList[this.commandList.length] = sc;
@@ -352,6 +358,31 @@ var TSOS;
                 _StdOut.putText("Disk error: " + message);
             }
         }
+        shellGetSchedule(args) {
+            if (args.length !== 0) {
+                _StdOut.putText("Usage: getschedule");
+                return;
+            }
+            _StdOut.putText("Current scheduling algorithm: " +
+                _Kernel.scheduleAlgorithm.toUpperCase());
+        }
+        shellSetSchedule(args) {
+            if (args.length !== 1) {
+                _StdOut.putText("Usage: setschedule <rr|fcfs|priority>");
+                return;
+            }
+            var algorithm = args[0].toLowerCase();
+            if (!["rr", "fcfs", "priority"].includes(algorithm)) {
+                _StdOut.putText("Invalid scheduling algorithm.");
+                return;
+            }
+            _Kernel.scheduleAlgorithm = algorithm;
+            _Kernel.quantumCounter = 0;
+            TSOS.Control.hostLog("Scheduling algorithm changed to " +
+                algorithm.toUpperCase(), "Scheduler");
+            _StdOut.putText("Scheduling algorithm set to " +
+                algorithm.toUpperCase());
+        }
         shellRecover(args) {
             if (args.length !== 1) {
                 _StdOut.putText("Usage: recover <filename>");
@@ -585,8 +616,25 @@ var TSOS;
         // Loads the user program into memory and displays its PID.
         shellLoad(args) {
             var programInput = document.getElementById("taProgramInput").value;
+            var priority = 0;
+            if (args.length > 1 ||
+                (args.length === 1 &&
+                    !/^\d+$/.test(args[0]))) {
+                _StdOut.putText("Usage: load [priority]");
+                return;
+            }
+            if (args.length === 1) {
+                priority = Number(args[0]);
+                if (!Number.isSafeInteger(priority) ||
+                    priority < 0) {
+                    _StdOut.putText("Invalid process priority.");
+                    return;
+                }
+            }
             try {
                 var pcb = _MemoryManager.loadProgram(programInput);
+                pcb.priority = priority;
+                pcb.priority = priority;
                 _StdOut.putText("Program loaded. PID: " + pcb.pid);
             }
             catch (error) {

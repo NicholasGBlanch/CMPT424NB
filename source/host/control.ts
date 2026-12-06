@@ -196,9 +196,26 @@ if (processQueueDisplay && _Kernel) {
 
     var processRows: string[] = [];
 
-    processRows.push(
-        "Scheduler: Round Robin"
-    );
+    var scheduleName = "";
+
+switch (_Kernel.scheduleAlgorithm) {
+
+    case "rr":
+        scheduleName = "Round Robin";
+        break;
+
+    case "fcfs":
+        scheduleName = "First Come, First Served";
+        break;
+
+    case "priority":
+        scheduleName = "Non-preemptive Priority";
+        break;
+}
+
+processRows.push(
+    "Scheduler: " + scheduleName
+);
 
     processRows.push(
         "Quantum: " + _Kernel.quantum +

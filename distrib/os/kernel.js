@@ -226,6 +226,7 @@ var TSOS;
             }
         }
         // Round Robin scheduling
+        scheduleAlgorithm = "rr";
         readyQueue = [];
         quantum = 6;
         quantumCounter = 0;
@@ -254,7 +255,19 @@ var TSOS;
                 _CPU.isExecuting = false;
                 return;
             }
-            var pcb = this.readyQueue.shift();
+            var selectedIndex = 0;
+            // Select the highest-priority process.
+            // A lower number represents higher priority.
+            if (this.scheduleAlgorithm === "priority") {
+                for (var i = 1; i < this.readyQueue.length; i++) {
+                    if (this.readyQueue[i].priority <
+                        this.readyQueue[selectedIndex].priority) {
+                        selectedIndex = i;
+                    }
+                }
+            }
+            // Remove the selected process from the queue.
+            var pcb = this.readyQueue.splice(selectedIndex, 1)[0];
             _MemoryManager.currentPCB = pcb;
             _MemoryAccessor.setBounds(pcb.base, pcb.limit);
             _CPU.PC = pcb.PC;
@@ -269,6 +282,9 @@ var TSOS;
         }
         // Save the running process and dispatch the next one.
         contextSwitch() {
+            if (this.scheduleAlgorithm !== "rr") {
+                return;
+            }
             var pcb = _MemoryManager.currentPCB;
             if (!_CPU.isExecuting ||
                 pcb === null ||
@@ -299,7 +315,8 @@ var TSOS;
                 waiting.turnaroundTime++;
             }
             this.quantumCounter++;
-            if (this.quantumCounter >= this.quantum) {
+            if (this.scheduleAlgorithm === "rr" &&
+                this.quantumCounter >= this.quantum) {
                 this.quantumCounter = 0;
                 if (_CPU.isExecuting &&
                     this.readyQueue.length > 0) {
