@@ -21,7 +21,17 @@ module TSOS {
         }
 
         public formatDisk(quick: boolean = false): void {
+if (_MemoryManager &&
+    _MemoryManager.residentList.some(
+        pcb =>
+            pcb.state !== "Terminated" &&
+            pcb.location === "Disk"
+    )) {
 
+    throw new Error(
+        "Cannot format while swapped processes exist."
+    );
+}
             this.disk.format(quick);
 
             Control.hostLog(
@@ -135,6 +145,13 @@ this.disk.writeBlock(key, data);
 
         private validateFilename(name: string): void {
 
+            if (name.startsWith(".fumos-swap-") &&
+    !this.swapAccess) {
+
+    throw new Error(
+        "Reserved system filename."
+    );
+}
             if (!name ||
                 /\s/.test(name) ||
                 name.includes('"') ||
@@ -224,7 +241,13 @@ this.disk.writeBlock(key, data);
         }
 
         private requireEntry(name: string) {
+if (name.startsWith(".fumos-swap-") &&
+    !this.swapAccess) {
 
+    throw new Error(
+        "Cannot access a system swap file."
+    );
+}
             var entry = this.findEntry(name);
 
             if (entry === null) {
@@ -889,6 +912,112 @@ public defragmentDisk(): number {
     }
 
     return position;
+}
+
+private swapAccess: boolean = false;
+
+public createSwapFile(
+    name: string,
+    image: string
+): void {
+
+    if (!/^[0-9A-F]{512}$/.test(image)) {
+        throw new Error("Invalid swap image.");
+    }
+
+    this.swapAccess = true;
+
+    try {
+
+        this.createFile(name);
+
+        try {
+            this.writeFile(name, image);
+        } catch (error) {
+            this.deleteSwapFile(name);
+            throw error;
+        }
+
+    } finally {
+        this.swapAccess = false;
+    }
+}
+
+public readSwapFile(name: string): string {
+
+    this.swapAccess = true;
+
+    try {
+
+        var image = this.readFile(name);
+
+        if (!/^[0-9A-F]{512}$/.test(image)) {
+
+            throw new Error(
+                "Corrupted swap image."
+            );
+        }
+
+        return image;
+
+    } finally {
+        this.swapAccess = false;
+    }
+}
+
+public replaceSwapFile(
+    name: string,
+    image: string
+): void {
+
+    if (!/^[0-9A-F]{512}$/.test(image)) {
+        throw new Error("Invalid swap image.");
+    }
+
+    this.swapAccess = true;
+
+    try {
+
+        this.writeFile(name, image);
+
+    } finally {
+        this.swapAccess = false;
+    }
+}
+
+public deleteSwapFile(name: string): void {
+
+    var previousAccess = this.swapAccess;
+
+    this.swapAccess = true;
+
+    try {
+
+        var entry = this.findEntry(name);
+
+        if (entry !== null) {
+
+            var chain =
+                this.getChain(entry.firstBlock);
+
+            for (var key of chain) {
+
+                this.writeBlock(
+                    key,
+                    "00".repeat(64)
+                );
+            }
+
+            this.writeBlock(
+                entry.key,
+                "00".repeat(64)
+            );
+        }
+
+    } finally {
+
+        this.swapAccess = previousAccess;
+    }
 }
 
         public listFiles(showHidden: boolean = false) {

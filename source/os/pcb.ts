@@ -17,6 +17,7 @@ module TSOS {
         public base: number = 0;
         public limit: number = 256;
         public location: string = "Memory";
+        public swapFile: string = "";   
 
         // Scheduling
         public priority: number = 0;

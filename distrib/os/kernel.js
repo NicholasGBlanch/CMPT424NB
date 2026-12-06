@@ -268,6 +268,26 @@ var TSOS;
             }
             // Remove the selected process from the queue.
             var pcb = this.readyQueue.splice(selectedIndex, 1)[0];
+            // Ensure the selected process is in RAM.
+            try {
+                _MemoryManager.rollIn(pcb);
+            }
+            catch (error) {
+                var message = error instanceof Error
+                    ? error.message
+                    : String(error);
+                TSOS.Control.hostLog("Swap failed for PID " +
+                    pcb.pid + ": " + message, "Swapper");
+                pcb.state = "Terminated";
+                try {
+                    _MemoryManager.releasePartition(pcb);
+                }
+                catch (cleanupError) {
+                    TSOS.Control.hostLog(String(cleanupError), "Swapper");
+                }
+                this.dispatchNext();
+                return;
+            }
             _MemoryManager.currentPCB = pcb;
             _MemoryAccessor.setBounds(pcb.base, pcb.limit);
             _CPU.PC = pcb.PC;

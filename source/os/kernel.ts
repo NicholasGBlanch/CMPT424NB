@@ -392,6 +392,42 @@ var pcb = this.readyQueue.splice(
     selectedIndex,
     1
 )[0];
+// Ensure the selected process is in RAM.
+try {
+
+    _MemoryManager.rollIn(pcb);
+
+} catch (error) {
+
+    var message =
+        error instanceof Error
+            ? error.message
+            : String(error);
+
+    Control.hostLog(
+        "Swap failed for PID " +
+        pcb.pid + ": " + message,
+        "Swapper"
+    );
+
+    pcb.state = "Terminated";
+
+    try {
+
+        _MemoryManager.releasePartition(pcb);
+
+    } catch (cleanupError) {
+
+        Control.hostLog(
+            String(cleanupError),
+            "Swapper"
+        );
+    }
+
+    this.dispatchNext();
+
+    return;
+}
     _MemoryManager.currentPCB = pcb;
 
     _MemoryAccessor.setBounds(

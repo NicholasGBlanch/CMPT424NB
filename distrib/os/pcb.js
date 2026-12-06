@@ -15,6 +15,7 @@ var TSOS;
         base = 0;
         limit = 256;
         location = "Memory";
+        swapFile = "";
         // Scheduling
         priority = 0;
         turnaroundTime = 0;

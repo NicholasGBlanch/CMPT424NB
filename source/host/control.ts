@@ -253,10 +253,12 @@ processRows.push(
             process.state.padEnd(13) +
             process.location.padEnd(10) +
             String(process.segment).padEnd(9) +
-            process.base.toString(16)
-                .toUpperCase()
-                .padStart(4, "0")
-                .padEnd(8) +
+            (process.location === "Memory"
+    ? process.base.toString(16)
+        .toUpperCase()
+        .padStart(4, "0")
+    : "N/A"
+).padEnd(8) +
             String(process.limit).padEnd(8) +
             String(process.priority).padEnd(10) +
             String(process.cpuCycles).padEnd(6) +
