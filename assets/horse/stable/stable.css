@@ -1,0 +1,91 @@
+#divMain {
+  display: grid;
+  grid-template-columns: minmax(0, 504px) minmax(150px, .85fr) minmax(300px, 1.65fr);
+  grid-template-areas: "buttons buttons buttons" "console log processes" "console input processes";
+  align-items: start;
+  gap: 10px;
+}
+#divButtonBar { grid-area: buttons; }
+#divConsole { grid-area: console; height: auto !important; max-width: 100%; margin: 0 !important; }
+#divConsole canvas, #taskbar { box-sizing: border-box; max-width: 100%; }
+#divLog { grid-area: log; }
+#divUserProgramInput { grid-area: input; }
+#divLog, #divUserProgramInput { margin-left: 0 !important; min-width: 0; }
+#divMain label:has(textarea), #divMain textarea { width: 100%; box-sizing: border-box; }
+#divMain >.horse-state-grid {
+  grid-area: processes; min-width: 0; display: grid; align-items: start;
+  grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px;
+}
+#divMain .horse-state-card { padding: 8px; }
+#divMain .horse-state-card h2 { overflow-wrap: anywhere; }
+header .stable-scene { z-index: 0; }
+header h1, header p { z-index: 1; pointer-events: none; }
+.pet-target { cursor: pointer; }
+.pet-target:focus-visible { stroke: white; stroke-width: 5; }
+@media(max-width: 960px) {
+  #divMain { grid-template-columns: minmax(0,1fr) minmax(0,2fr);
+    grid-template-areas: "buttons buttons" "console console" "log processes" "input processes"; }
+}
+@media(max-width: 560px) {
+  #divMain { grid-template-columns: minmax(0,1fr);
+    grid-template-areas: "buttons" "console" "log" "processes" "input"; }
+}
+
+
+/* hOrSe Layout C */
+#divMain.horse-layout-c {
+    display: grid;
+    grid-template-columns:
+        minmax(0, 1.15fr) minmax(0, .85fr)
+        minmax(0, 1.2fr) minmax(0, 1.8fr);
+    grid-template-areas:
+        "buttons buttons buttons buttons"
+        "log     cpuDisplay pcbDisplay processQueueDisplay"
+        "console console input input"
+        "console console memory memory"
+        "console console disk disk"
+        "console console . .";
+    align-items: start;
+    align-content: start;
+}
+
+#divMain.horse-layout-c > .horse-storage {
+    min-width: 0;
+    margin-top: 0;
+}
+
+/* On narrow windows, keep the monitors together in two readable rows. */
+@media (max-width: 800px) {
+    #divMain.horse-layout-c {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-areas:
+            "buttons buttons"
+            "log cpuDisplay"
+            "pcbDisplay processQueueDisplay"
+            "console console"
+            "input input"
+            "memory memory"
+            "disk disk";
+    }
+}
+
+
+/* hOrSe Layout C - independent Host Log column */
+@media (min-width: 1100px) {
+    #divMain.horse-layout-c {
+        grid-template-columns:
+            minmax(190px, 1.35fr)
+            repeat(6, minmax(0, 1fr));
+
+        grid-template-areas:
+            "buttons buttons    buttons    buttons    buttons    buttons             buttons"
+            "log     cpuDisplay cpuDisplay pcbDisplay pcbDisplay processQueueDisplay processQueueDisplay"
+            "log     console    console    console    input      input               input"
+            "log     console    console    console    memory     memory              memory"
+            "log     console    console    console    disk       disk                disk"
+            "log     console    console    console    .          .                   .";
+
+        grid-template-rows: auto auto auto auto auto 1fr;
+        align-items: start;
+    }
+}

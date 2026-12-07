@@ -4,9 +4,8 @@
    <meta http-equiv="Content-Type" content="text/html;charset=utf-8" />
    <meta name="author"             content="Alan G. Labouseur" />
    <link rel="stylesheet" href="tsos.css" type="text/css" media="screen" />
-   <title>
-      TSOS - a browser-based virtual Operating System in TypeScript
-   </title>
+   <link rel="stylesheet" href="assets/horse/theme.css">
+   <title>hOrSe</title>
 
    <!-- Globals CONSTANTS and _Variables. Must included be first. -->
    <script type="text/javascript" src="distrib/globals.js"></script>
@@ -40,6 +39,27 @@
 </head>
 
 <body onload="onDocumentLoad()">
+
+<header>
+<svg class="stable-scene" viewBox="0 0 2172 724" preserveAspectRatio="xMaxYMid slice" role="img" aria-label="Pixelated chestnut horse blinking in front of stacked hay bales">
+<defs>
+<clipPath id="horseOriginal">
+<path d="M1455 90 L1462 45 L1477 15 L1491 14 L1507 45 L1524 105 L1537 121 L1568 112 L1603 101 L1645 110 L1669 128 L1684 78 L1701 15 L1721 15 L1742 47 L1752 86 L1742 138 L1728 157 L1756 185 L1780 213 L1820 247 L1864 282 L1890 298 L1930 324 L1980 353 L2030 383 L2090 415 L2172 450 L2172 724 L1726 724 L1692 665 L1680 638 L1664 674 L1644 690 L1563 689 L1540 662 L1524 622 L1517 580 L1522 543 L1514 515 L1503 476 L1492 427 L1485 376 L1481 318 L1468 303 L1467 277 L1480 246 L1505 211 L1521 178 L1493 163 L1475 147 Z"/>
+</clipPath>
+<clipPath id="blinkEyes">
+<rect x="1465" y="251" width="61" height="78"/>
+<rect x="1677" y="251" width="63" height="78"/>
+</clipPath>
+</defs>
+<image href="assets/horse/hay-scene.png" width="2172" height="724" style="filter:brightness(.65)"/>
+<image href="assets/horse/stable-open.png" width="2172" height="724" clip-path="url(#horseOriginal)"/>
+<g clip-path="url(#horseOriginal)">
+<image class="stable-blink" href="assets/horse/stable-blink.png" width="2172" height="724" clip-path="url(#blinkEyes)"/>
+</g>
+</svg>
+<h1>hOrSe</h1>
+<p>Powered by horsepower.</p>
+</header>
 
 <div id="divMain" style="width:100%;">
 
@@ -122,29 +142,40 @@
    </div>
 </div>
 
-<div id="divSystemState" style="clear:both; padding:12px;">
-   <h2>CPU</h2>
-   <pre id="cpuDisplay">Start the OS to view CPU state.</pre>
-
-   <h2>Process Control Block</h2>
-   <pre id="pcbDisplay">No program loaded.</pre>
-<h2>Process Queue</h2>
-
-<pre id="processQueueDisplay"
+<div id="divSystemState">
+   <div class="horse-state-grid">
+      <section class="horse-state-card">
+         <h2>CPU</h2>
+         <pre id="cpuDisplay">Start the OS to view CPU state.</pre>
+      </section>
+      <section class="horse-state-card">
+         <h2>Process Control Block</h2>
+         <pre id="pcbDisplay">No program loaded.</pre>
+      </section>
+      <section class="horse-state-card">
+         <h2>Process Queue</h2>
+         <pre id="processQueueDisplay"
      style="overflow-x:auto;">
 No processes loaded.
 </pre>
-   <h2>Memory</h2>
-   <pre id="memoryDisplay">Start the OS to view memory.</pre>
-<h2>Disk Storage</h2>
+      </section>
+   </div>
 
-<pre id="diskDisplay"
+   <details class="horse-storage">
+      <summary>Memory</summary>
+      <pre id="memoryDisplay">Start the OS to view memory.</pre>
+   </details>
+
+   <details class="horse-storage">
+      <summary>Disk Storage</summary>
+      <pre id="diskDisplay"
      style="max-height:400px;
             overflow:auto;
             border:1px solid #999;
             padding:10px;">
 Disk is not formatted.
 </pre>
+   </details>
 </div>
 
 <p class="footerText" style="clear:both;">
@@ -155,5 +186,9 @@ Disk is not formatted.
    Ted Codd, Stevie Ray Vaughan, Neil Peart, and Ian Fleming.
 </p>
 
+<footer class="track" id="gallopTrack" aria-label="CPU idle">
+   <div class="horse" aria-hidden="true"></div>
+</footer>
+<script src="assets/horse/stable/stable.js"></script>
 </body>
 </html>

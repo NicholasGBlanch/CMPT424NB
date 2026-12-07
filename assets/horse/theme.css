@@ -1,0 +1,101 @@
+header{position:relative;isolation:isolate;padding:0 5%;min-height:165px;height:clamp(165px,23vw,320px);display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+.stable-scene{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:70% center;z-index:-2}
+.stable-blink{animation:stableBlink 5.8s step-end infinite;opacity:0;z-index:-1}
+header h1,header p{position:relative;text-shadow:2px 2px 3px #170c05}
+header h1{font-size:clamp(42px,6vw,76px)}
+@keyframes stableBlink{0%,47%,51%,93%,97%,100%{opacity:0}48%,94%{opacity:1}}
+@media(max-width:600px){header{height:180px}header h1{font-size:40px}header p{max-width:130px}}
+@media(prefers-reduced-motion:reduce){.stable-blink{animation:none}}
+
+.track{height:136px;overflow:hidden;position:relative;background:#1947d4 url(field-options.png) no-repeat center calc(100% + 1.3px);background-size:100.4% 305.5%;image-rendering:pixelated}.horse{position:absolute;bottom:12px;left:12px;width:210px;height:128px;background:url(horse.png) no-repeat 0 center;background-size:1050px auto;image-rendering:pixelated}.running .horse{animation:frames .85s steps(5,end) infinite,travel 7s steps(42,end) infinite}@keyframes frames{from{background-position-x:0}to{background-position-x:-1050px}}@keyframes travel{from{left:-210px}to{left:100%}}
+body { margin: 0; padding-bottom: 150px; background: #71421f url(wood-vertical.svg) repeat; background-size: 640px auto; }
+header { color: white; }
+header h1 { color: white; border: 0; margin: 0; font-family: Georgia, serif; font-weight: bold; }
+#display, #cpuDisplay { background-color: #91caf4; color: #151e2a; border: 2px solid #503622; }
+#cpuDisplay { padding: 12px; }
+#divSystemState, #divLog label, #divUserProgramInput label, #divButtonBar, .footerText { background: #f5e8ce; }
+#divSystemState { margin-top: 36px; }
+footer.track { position: fixed; bottom: 0; left: 0; right: 0; pointer-events: none; border-top: 3px solid #795738; }
+@media(prefers-reduced-motion:reduce) { .running .horse { animation: none; } }
+
+
+/* hOrSe state panels */
+:root {
+    --horse-output-blue: #91caf4;
+    --horse-panel-green: #d8edc4;
+    --horse-panel-ink: #19281b;
+    --horse-panel-border: #503622;
+}
+
+#display,
+#taskbar,
+#divLog label,
+#divUserProgramInput label,
+#taHostLog,
+#taProgramInput {
+    background-color: var(--horse-output-blue);
+    color: #151e2a;
+}
+
+#divLog label,
+#divUserProgramInput label {
+    display: inline-block;
+    padding: 6px;
+}
+
+#divSystemState {
+    clear: both;
+    background: transparent;
+    padding: 12px;
+}
+
+.horse-state-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.horse-state-card,
+.horse-storage {
+    min-width: 0;
+    padding: 12px;
+    color: var(--horse-panel-ink);
+    background: var(--horse-panel-green);
+    border: 2px solid var(--horse-panel-border);
+}
+
+.horse-state-card h2 {
+    margin: 0 0 8px;
+    font-size: 1.15rem;
+    color: inherit;
+}
+
+.horse-state-card pre,
+#divSystemState #cpuDisplay {
+    margin: 0;
+    padding: 0;
+    overflow-x: auto;
+    color: inherit;
+    background: transparent;
+    border: 0;
+}
+
+.horse-storage {
+    margin-top: 12px;
+}
+
+.horse-storage summary {
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.horse-storage pre {
+    max-height: 400px;
+    overflow: auto;
+}
+
+@media (max-width: 800px) {
+    .horse-state-grid {
+        grid-template-columns: 1fr;
+    }
+}

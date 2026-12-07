@@ -21,6 +21,20 @@
 module TSOS {
 
     export class Control {
+        private static activityTimer: number;
+
+        public static showCpuActivity(): void {
+            const track = document.getElementById("gallopTrack");
+            if (!track) return;
+            track.classList.add("running");
+            track.setAttribute("aria-label", "CPU executing");
+            window.clearTimeout(Control.activityTimer);
+            Control.activityTimer = window.setTimeout(() => {
+                track.classList.remove("running");
+                track.setAttribute("aria-label", "CPU idle");
+            }, CPU_CLOCK_INTERVAL * 4);
+        }
+
 
         public static hostInit(): void {
             // This is called from index.html's onLoad event via the onDocumentLoad function pointer.

@@ -20,6 +20,19 @@
 var TSOS;
 (function (TSOS) {
     class Control {
+        static activityTimer;
+        static showCpuActivity() {
+            const track = document.getElementById("gallopTrack");
+            if (!track)
+                return;
+            track.classList.add("running");
+            track.setAttribute("aria-label", "CPU executing");
+            window.clearTimeout(Control.activityTimer);
+            Control.activityTimer = window.setTimeout(() => {
+                track.classList.remove("running");
+                track.setAttribute("aria-label", "CPU idle");
+            }, CPU_CLOCK_INTERVAL * 4);
+        }
         static hostInit() {
             // This is called from index.html's onLoad event via the onDocumentLoad function pointer.
             // Get a global reference to the canvas.  TODO: Should we move this stuff into a Display Device Driver?

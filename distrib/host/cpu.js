@@ -52,6 +52,7 @@ var TSOS;
             if (!this.isExecuting) {
                 return;
             }
+            TSOS.Control.showCpuActivity();
             _Kernel.krnTrace("CPU cycle");
             try {
                 this.IR = this.fetchByte();

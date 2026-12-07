@@ -53,6 +53,7 @@ module TSOS {
                 return;
             }
 
+            Control.showCpuActivity();
             _Kernel.krnTrace("CPU cycle");
 
             try {
